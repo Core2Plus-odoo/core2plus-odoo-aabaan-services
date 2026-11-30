@@ -174,6 +174,10 @@ class FmCcSalesTarget(models.Model):
     user_id = fields.Many2one(
         'res.users', string='Salesperson', required=True, ondelete='cascade',
         domain=[('share', '=', False)])
+    amount_target = fields.Float(
+        string='Monthly Sales Target (AED)',
+        help='Invoiced sales excluding VAT this person should reach in a month. '
+             'The Sales Team Dashboard measures achievement against it.')
     deal_target = fields.Integer(
         string='Monthly Deals Target',
         help='Deals (AMC contracts started + cash jobs invoiced) this person '

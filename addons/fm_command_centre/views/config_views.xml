@@ -35,6 +35,7 @@
         <field name="arch" type="xml">
             <list editable="bottom">
                 <field name="user_id"/>
+                <field name="amount_target" sum="Total"/>
                 <field name="deal_target" sum="Total"/>
             </list>
         </field>
@@ -45,8 +46,9 @@
         <field name="res_model">fm.cc.sales.target</field>
         <field name="view_mode">list</field>
         <field name="help" type="html">
-            <p>Add each salesperson with the number of deals they should close in a
-               month. Salespeople with a target always appear on the dashboard.</p>
+            <p>Add each salesperson with their monthly sales target (AED) and the number
+               of deals they should close in a month. Salespeople with a target always
+               appear on the dashboards.</p>
         </field>
     </record>
 
