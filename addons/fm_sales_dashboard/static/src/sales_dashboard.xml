@@ -61,8 +61,9 @@
             <div class="o_cc_toolbar d-print-none">
                 <div class="o_cc_month">
                     <button class="btn btn-light" t-on-click="() => this.shiftMonth(-1)" title="Previous month">‹</button>
-                    <input type="month" class="form-control" t-att-value="state.month or ''" t-on-change="onMonth"/>
+                    <input type="month" class="form-control" t-att-value="state.month === 'all' ? '' : (state.month or '')" t-on-change="onMonth"/>
                     <button class="btn btn-light" t-on-click="() => this.shiftMonth(1)" title="Next month">›</button>
+                    <button t-att-class="'btn ' + (state.month === 'all' ? 'btn-dark' : 'btn-light')" t-on-click="allTime" title="Everything in CRM, as it is">All time</button>
                 </div>
                 <select class="form-select o_cc_service" t-on-change="onBasis" title="Where sales figures come from">
                     <option value="crm" t-att-selected="state.basis === 'crm'">Sales from CRM (won deals)</option>
@@ -124,7 +125,7 @@
                     <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo"/>
                     <div class="o_cc_pill">SALES TEAM DASHBOARD</div>
                     <h1>One Team, <span>One Target</span></h1>
-                    <p class="o_cc_lead">Invoiced sales, targets, quotations, pipeline and collections for every salesperson and team, in one view.</p>
+                    <p class="o_cc_lead"><t t-esc="d.basis === 'crm' ? 'Won deals from CRM' : 'Invoiced sales'"/>, targets, quotations, pipeline and collections for every salesperson and team, in one view.</p>
                     <div class="o_cc_chips">
                         <span>📅 <t t-esc="d.month_label"/></span>
                         <span>👥 <t t-esc="d.people"/> salespeople</span>
@@ -202,7 +203,7 @@
                     </div>
                     <div class="o_cc_three">
                         <div class="o_cc_panel">
-                            <h3 class="o_cc_h3">📆 Month progress (cumulative sales)</h3>
+                            <h3 class="o_cc_h3">📆 Month progress (cumulative sales)<small t-if="d.all_time" class="text-muted"> — this month</small></h3>
                             <div class="o_cc_legend"><span class="o_cc_lg_amc">Sales so far</span><span class="o_cc_lg_line" t-if="d.progress.target">Target pace</span></div>
                             <t t-set="pc" t-value="progressChart()"/>
                             <svg class="o_cc_svg" t-att-viewBox="'0 0 ' + pc.W + ' ' + pc.H" preserveAspectRatio="xMidYMid meet">
@@ -322,7 +323,10 @@
                         <t t-set="n" t-value="3"/><t t-set="title" t-value="'Targets &amp; Achievement'"/>
                         <t t-set="sub" t-value="'Set in Configuration › Sales Team Targets. The dark tick shows where each person should be today.'"/>
                     </t>
-                    <div class="o_cc_note o_cc_note_orange" t-if="!tp.target">
+                    <div class="o_cc_note o_cc_note_orange" t-if="d.all_time">
+                        🎯 Targets are monthly. Pick a month (‹ › or the month box) to see achievement against target.
+                    </div>
+                    <div class="o_cc_note o_cc_note_orange" t-elif="!tp.target">
                         🎯 <b>No sales targets are set.</b> Add each salesperson's monthly target (AED) under CEO Dashboard › Configuration › Sales Team Targets.
                     </div>
                     <div class="o_cc_split2">

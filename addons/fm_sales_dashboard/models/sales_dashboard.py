@@ -149,7 +149,13 @@ class FmSalesDashboard(models.AbstractModel):
     def get_data(self, month=False, include_draft=True, team=False, user=False, branch=False, basis='crm'):
         self = self.sudo()  # sales managers read invoices, payments and activities they may not own
         cc = self.env['fm.command.centre']
-        start, end, as_of = cc._month_bounds(month)
+        all_time = month == 'all'
+        if all_time:
+            # everything up to today, exactly as CRM shows it
+            today = fields.Date.context_today(self)
+            start, end, as_of = date(2000, 1, 1), today.replace(day=1) + relativedelta(months=1), today
+        else:
+            start, end, as_of = cc._month_bounds(month)
         prev_start = start - relativedelta(months=1)
         states = cc._states(bool(include_draft))
         team_opts = self.env['crm.team'].search(
@@ -160,7 +166,7 @@ class FmSalesDashboard(models.AbstractModel):
         branch = branch if branch in [b['id'] for b in branch_opts] else False
         basis = basis if basis in ('crm', 'invoice') else 'crm'
         me = self.with_context(sd_team=team, sd_user=user or False, fm_cc_branch=branch, sd_basis=basis)
-        ctx = {'start': start, 'end': end, 'as_of': as_of, 'prev_start': prev_start,
+        ctx = {'start': start, 'end': end, 'as_of': as_of, 'prev_start': prev_start, 'all_time': all_time,
                'states': states, 'include_draft': bool(include_draft)}
         return me._get_data(ctx, team_opts, branch_opts, team, user, branch)
 
@@ -267,6 +273,10 @@ class FmSalesDashboard(models.AbstractModel):
             })
         if self._crm():
             self._crm_rows(ctx, rows)
+        if ctx.get('all_time'):
+            # targets are monthly: they mean nothing against all-time sales
+            for r in rows:
+                r['target'], r['achieved'] = 0.0, None
         rows.sort(key=lambda r: (-r['sales'], r['name']))
         unassigned = sales.get(False, 0.0)
 
@@ -295,8 +305,10 @@ class FmSalesDashboard(models.AbstractModel):
             'company': company.name, 'company_id': company.id,
             'basis': 'crm' if self._crm() else 'invoice',
             'tagline': company.fm_cc_tagline or '',
-            'month': start.strftime('%Y-%m'), 'month_label': start.strftime('%B %Y'),
-            'prev_month_label': prev_start.strftime('%B'),
+            'all_time': ctx.get('all_time', False),
+            'month': 'all' if ctx.get('all_time') else start.strftime('%Y-%m'),
+            'month_label': 'All time' if ctx.get('all_time') else start.strftime('%B %Y'),
+            'prev_month_label': '' if ctx.get('all_time') else prev_start.strftime('%B'),
             'generated': fields.Datetime.context_timestamp(self, fields.Datetime.now()).strftime('%d %b %Y, %H:%M'),
             'include_draft': ctx['include_draft'],
             'team': team, 'user': user or False, 'branch': branch,
@@ -512,6 +524,10 @@ class FmSalesDashboard(models.AbstractModel):
                confirmed_dom, quotes_dom, open_dom, due_dom, first, new_ids):
         start, end, as_of = ctx['start'], ctx['end'], ctx['as_of']
         today = fields.Date.context_today(self)
+        if ctx.get('all_time'):
+            # no month to pace against: the progress chart covers the current month
+            start = as_of.replace(day=1)
+            end = start + relativedelta(months=1)
         days = (end - start).days
         day_n = min(max((as_of - start).days + 1, 1), days)
         cover = out['cover']
@@ -525,7 +541,7 @@ class FmSalesDashboard(models.AbstractModel):
             r['on_pace'] = bool(r['target']) and r['sales'] >= r['pace']
         return {
             'day_n': day_n, 'days': days, 'days_left': days - day_n,
-            'progress': self._progress(ctx, cover['target'], day_n, days),
+            'progress': self._progress(dict(ctx, start=start, end=end), cover['target'], day_n, days),
             'leaders': self._leaders(rows),
             'targets_page': self._targets_page(ctx, rows, out, day_n, days),
             'quotes_page': self._quotes_page(ctx, confirmed_dom, quotes_dom, open_dom, users),
