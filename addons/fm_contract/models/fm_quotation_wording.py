@@ -35,6 +35,41 @@ class FmQuotationWordingLine(models.Model):
         return [{"sequence": line.sequence, "kind": line.kind, "name": line.name,
                  "body_html": line.body_html} for line in self]
 
+    # The order's copy of the wording is not shown or edited anywhere on the
+    # quotation, so editing the template is the only way to change what a
+    # quotation prints. Push every template edit to every order that uses
+    # the template -- open quotations and contracts alike (client decision,
+    # 30 Nov 2026). Cancelled orders are left alone.
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines.template_id._fm_push_quote_wording()
+        return lines
+
+    def write(self, vals):
+        # The heading is what the list shows, but the PDF prints the body,
+        # which carries the heading as its first line. Renaming the heading
+        # without touching the body changes it in the body too.
+        if "name" in vals and "body_html" not in vals and len(self) == 1:
+            old, new = (self.name or "").strip(), (vals["name"] or "").strip()
+            body = str(self.body_html or "")
+            # only a whole text node (">01. Covered Area:<"), never part of a word
+            pattern = r"(>\s*)" + re.escape(str(escape(old))) + r"(\s*<)"
+            if old and old != new and re.search(pattern, body):
+                body = re.sub(pattern, lambda m: m.group(1) + str(escape(new)) + m.group(2),
+                              body, count=1)
+                vals = dict(vals, body_html=Markup(body))
+        templates = self.template_id
+        res = super().write(vals)
+        (templates | self.template_id)._fm_push_quote_wording()
+        return res
+
+    def unlink(self):
+        templates = self.template_id
+        res = super().unlink()
+        templates._fm_push_quote_wording()
+        return res
+
 
 class SaleOrderTemplate(models.Model):
     _inherit = "sale.order.template"
@@ -57,6 +92,16 @@ class SaleOrderTemplate(models.Model):
              "the customer, as the client's newer quotations do.")
     fm_quote_line_ids = fields.One2many(
         "fm.quotation.wording.line", "template_id", string="Quotation Wording", copy=True)
+
+    def _fm_push_quote_wording(self):
+        """Re-copy the wording into every order using these templates."""
+        if not self or self.env.context.get("fm_skip_quote_wording_push"):
+            return
+        orders = self.env["sale.order"].sudo().search([
+            ("sale_order_template_id", "in", self.ids),
+            ("state", "!=", "cancel"),
+        ])
+        orders._fm_apply_quote_wording()
 
     def _fm_preview_html(self, value):
         """The wording with each placeholder shown as a marker naming it,
