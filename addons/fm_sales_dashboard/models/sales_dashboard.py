@@ -100,7 +100,35 @@ class FmSalesDashboard(models.AbstractModel):
     # sales by salesperson (invoiced, less recharged fees)
     # ------------------------------------------------------------------
 
+    def _crm(self):
+        """Sales are read from CRM won deals (the client's ask) unless the
+        toolbar switches the basis to invoices."""
+        return self.env.context.get('sd_basis', 'crm') == 'crm'
+
+    def _won_domain(self, start, end):
+        """Opportunities won between start and end, by their closing date."""
+        return [d for d in self._lead_domain(open_only=False)] + [
+            ('stage_id.is_won', '=', True),
+            ('date_closed', '>=', _dt(start)), ('date_closed', '<', _dt(end))]
+
+    def _lost_domain(self, start, end):
+        base = [d for d in self._lead_domain(open_only=False) if d != ('active', '=', True)]
+        return base + ['|', '&', '&', ('active', '=', False), ('probability', '=', 0),
+                       '&', ('date_closed', '>=', _dt(start)), ('date_closed', '<', _dt(end)),
+                       '&', '&', ('active', '=', True), ('stage_id.name', 'ilike', 'lost'),
+                       '&', ('date_last_stage_update', '>=', _dt(start)),
+                       ('date_last_stage_update', '<', _dt(end))]
+
     def _sales_by_user(self, ctx, start, end):
+        if self._crm():
+            out = defaultdict(float)
+            for user, amount in self.env['crm.lead']._read_group(
+                    self._won_domain(start, end), ['user_id'], ['expected_revenue:sum']):
+                out[user.id or False] += amount or 0.0
+            return out
+        return self._invoiced_by_user(ctx, start, end)
+
+    def _invoiced_by_user(self, ctx, start, end):
         Move = self.env['account.move']
         dom = self._inv_domain(ctx, start, end)
         out = defaultdict(float)
@@ -118,7 +146,7 @@ class FmSalesDashboard(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def get_data(self, month=False, include_draft=True, team=False, user=False, branch=False):
+    def get_data(self, month=False, include_draft=True, team=False, user=False, branch=False, basis='crm'):
         self = self.sudo()  # sales managers read invoices, payments and activities they may not own
         cc = self.env['fm.command.centre']
         start, end, as_of = cc._month_bounds(month)
@@ -130,7 +158,8 @@ class FmSalesDashboard(models.AbstractModel):
         team = team if team in team_opts.ids else False
         branch_opts = [{'id': b['id'], 'name': b['name']} for b in cc._branches()]
         branch = branch if branch in [b['id'] for b in branch_opts] else False
-        me = self.with_context(sd_team=team, sd_user=user or False, fm_cc_branch=branch)
+        basis = basis if basis in ('crm', 'invoice') else 'crm'
+        me = self.with_context(sd_team=team, sd_user=user or False, fm_cc_branch=branch, sd_basis=basis)
         ctx = {'start': start, 'end': end, 'as_of': as_of, 'prev_start': prev_start,
                'states': states, 'include_draft': bool(include_draft)}
         return me._get_data(ctx, team_opts, branch_opts, team, user, branch)
@@ -236,6 +265,8 @@ class FmSalesDashboard(models.AbstractModel):
                 'drill_overdue': {'model': 'account.move', 'name': 'Overdue — %s' % u.name,
                                   'domain': due_dom + [('invoice_user_id', '=', uid)]},
             })
+        if self._crm():
+            self._crm_rows(ctx, rows)
         rows.sort(key=lambda r: (-r['sales'], r['name']))
         unassigned = sales.get(False, 0.0)
 
@@ -252,8 +283,17 @@ class FmSalesDashboard(models.AbstractModel):
         q_won = sum(quotes_won.values())
         q_lost = sum(quotes_lost.values())
 
+        if self._crm():
+            Lead = self.env['crm.lead']
+            won_dom = self._won_domain(start, end)
+            won_n, won_v = Lead._read_group(won_dom, [], ['__count', 'expected_revenue:sum'])[0]
+            lost_n = Lead.with_context(active_test=False).search_count(self._lost_domain(start, end))
+            n_orders, v_orders = won_n, won_v or 0.0
+            q_won, q_lost = won_n, lost_n
+            new_ids, prev_new = self._crm_new_clients(start, end, prev_start)
         out = {
             'company': company.name, 'company_id': company.id,
+            'basis': 'crm' if self._crm() else 'invoice',
             'tagline': company.fm_cc_tagline or '',
             'month': start.strftime('%Y-%m'), 'month_label': start.strftime('%B %Y'),
             'prev_month_label': prev_start.strftime('%B'),
@@ -278,8 +318,9 @@ class FmSalesDashboard(models.AbstractModel):
                 'open_quotes': n_open, 'open_value': v_open,
                 'avg_order': v_orders / n_orders if n_orders else 0.0,
                 'unassigned': unassigned if not (team or user) else 0.0,
-                'drill_sales': {'model': 'account.move', 'name': 'Invoiced sales',
-                                'domain': self._inv_domain(ctx, start, end)},
+                'drill_sales': {'model': 'crm.lead', 'name': 'Won deals', 'domain': self._won_domain(start, end)}
+                if self._crm() else {'model': 'account.move', 'name': 'Invoiced sales',
+                                     'domain': self._inv_domain(ctx, start, end)},
                 'drill_orders': {'model': 'sale.order', 'name': 'Orders confirmed', 'domain': confirmed_dom},
                 'drill_quotes': {'model': 'sale.order', 'name': 'Quotations created', 'domain': quotes_dom},
                 'drill_open': {'model': 'sale.order', 'name': 'Open quotations', 'domain': open_dom},
@@ -296,6 +337,11 @@ class FmSalesDashboard(models.AbstractModel):
             'collections': self._collections(ctx),
             'followups': self._followups(ctx, open_dom, due_dom),
         }
+        if self._crm():
+            c = out['cover']
+            c['drill_orders'] = {'model': 'crm.lead', 'name': 'Won deals', 'domain': self._won_domain(start, end)}
+            if not (q_won + q_lost):
+                c['win_rate'] = None
         out.update(self._pages(ctx, out, rows, sales, prev_sales, targets, team_opts, users,
                                confirmed_dom, quotes_dom, open_dom, due_dom, first, new_ids))
         return out
@@ -362,6 +408,17 @@ class FmSalesDashboard(models.AbstractModel):
         return {'rows': rows, 'max': max([max(r['sales'], r['target']) for r in rows] + [1])}
 
     def _customers(self, ctx):
+        if self._crm():
+            dom = self._won_domain(ctx['start'], ctx['end'])
+            rows = self.env['crm.lead']._read_group(dom, ['partner_id'], ['expected_revenue:sum', '__count'])
+            rows.sort(key=lambda r: -(r[1] or 0.0))
+            total = sum(r[1] or 0.0 for r in rows)
+            return {'rows': [{'id': p.id, 'name': p.name or 'No customer', 'value': v or 0.0, 'count': n,
+                              'share': self._pct(v or 0.0, total, 1),
+                              'drill': {'model': 'crm.lead', 'name': p.name or 'Won deals',
+                                        'domain': dom + [('partner_id', '=', p.id)]}}
+                             for p, v, n in rows[:10]],
+                    'count': len(rows)}
         Move = self.env['account.move']
         dom = self._inv_domain(ctx, ctx['start'], ctx['end'], ('out_invoice',))
         rows = Move._read_group(dom, ['commercial_partner_id'], ['amount_untaxed_signed:sum', '__count'])
@@ -483,14 +540,18 @@ class FmSalesDashboard(models.AbstractModel):
         """Cumulative invoiced sales day by day, against a straight target pace."""
         Move = self.env['account.move']
         start, end = ctx['start'], ctx['end']
-        dom = self._inv_domain(ctx, start, end)
         by_day = defaultdict(float)
-        for d, amount in Move._read_group(dom, ['invoice_date:day'], ['amount_untaxed_signed:sum']):
-            by_day[fields.Date.to_date(d)] += amount or 0.0
-        for line in self.env['account.move.line'].search([
-                ('move_id', 'any', dom), ('display_type', '=', 'product'),
-                ('fm_cc_service', 'in', RECHARGED)]):
-            by_day[line.move_id.invoice_date] -= -line.balance
+        if self._crm():
+            for lead in self.env['crm.lead'].search(self._won_domain(start, end)):
+                by_day[fields.Datetime.context_timestamp(self, lead.date_closed).date()] += lead.expected_revenue
+        else:
+            dom = self._inv_domain(ctx, start, end)
+            for d, amount in Move._read_group(dom, ['invoice_date:day'], ['amount_untaxed_signed:sum']):
+                by_day[fields.Date.to_date(d)] += amount or 0.0
+            for line in self.env['account.move.line'].search([
+                    ('move_id', 'any', dom), ('display_type', '=', 'product'),
+                    ('fm_cc_service', 'in', RECHARGED)]):
+                by_day[line.move_id.invoice_date] -= -line.balance
         pts, run = [], 0.0
         for i in range(day_n):
             run += by_day.get(start + timedelta(days=i), 0.0)
@@ -686,9 +747,12 @@ class FmSalesDashboard(models.AbstractModel):
                 'pipeline': sum(r['pipeline'] for r in mrows), 'overdue': sum(r['overdue'] for r in mrows),
                 'people': [{'name': r['name'], 'initials': r['initials'], 'sales': r['sales'],
                             'achieved': r['achieved']} for r in sorted(mrows, key=lambda r: -r['sales'])],
-                'drill': {'model': 'account.move', 'name': 'Invoices · %s' % t.name,
-                          'domain': self._inv_domain(ctx, ctx['start'], ctx['end'])
-                          + [('invoice_user_id', 'in', members.ids)]},
+                'drill': {'model': 'crm.lead', 'name': 'Won deals · %s' % t.name,
+                          'domain': self._won_domain(ctx['start'], ctx['end'])
+                          + [('user_id', 'in', members.ids)]} if self._crm() else
+                {'model': 'account.move', 'name': 'Invoices · %s' % t.name,
+                 'domain': self._inv_domain(ctx, ctx['start'], ctx['end'])
+                 + [('invoice_user_id', 'in', members.ids)]},
             })
         cards.sort(key=lambda c: -c['sales'])
         no_team = sum(v for k, v in sales.items() if k not in in_team)
@@ -734,7 +798,7 @@ class FmSalesDashboard(models.AbstractModel):
                 ('date', '>=', _d(start)), ('date', '<', _d(end)),
                 ('company_id', 'in', self.env.companies.ids)]
         collected = sum(Pay.search(pdom).mapped('amount_company_currency_signed'))
-        s90 = sum(self._sales_by_user(ctx, today - timedelta(days=90), today + timedelta(days=1)).values())
+        s90 = sum(self._invoiced_by_user(ctx, today - timedelta(days=90), today + timedelta(days=1)).values())
         dso = round(total / s90 * 90) if s90 > 0 else None
         recv = {k.id or False: v for k, v in Move._read_group(open_dom, ['invoice_user_id'], ['amount_residual:sum'])}
         cnt = {k.id or False: v for k, v in Move._read_group(due_dom, ['invoice_user_id'], ['__count'])}
@@ -826,3 +890,49 @@ class FmSalesDashboard(models.AbstractModel):
             'most_overdue': [line(a) for a in buckets['overdue'].sorted('date_deadline')[:6]],
             'due_today': [line(a) for a in buckets['today'][:6]],
         }
+
+    # ------------------------------------------------------------------
+    # CRM basis: what the client reads in CRM is what the dashboard shows
+    # ------------------------------------------------------------------
+
+    def _crm_rows(self, ctx, rows):
+        """Orders, value, win rate and drill per salesperson from won deals."""
+        Lead = self.env['crm.lead']
+        start, end = ctx['start'], ctx['end']
+        won_dom = self._won_domain(start, end)
+        won = {u.id or False: (n, v or 0.0) for u, n, v in
+               Lead._read_group(won_dom, ['user_id'], ['__count', 'expected_revenue:sum'])}
+        lost = {u.id or False: n for u, n in Lead.with_context(active_test=False)._read_group(
+            self._lost_domain(start, end), ['user_id'], ['__count'])}
+        new_ids = set(self._crm_new_clients(start, end, ctx['prev_start'])[0])
+        new_by_user, seen = defaultdict(int), set()
+        for lead in Lead.search(won_dom + [('partner_id', '!=', False)], order='date_closed, id'):
+            p = lead.partner_id.commercial_partner_id.id
+            if p in new_ids and p not in seen:
+                seen.add(p)
+                new_by_user[lead.user_id.id or False] += 1
+        for r in rows:
+            n, v = won.get(r['id'], (0, 0.0))
+            l = lost.get(r['id'], 0)
+            r.update({
+                'orders': n, 'orders_value': v, 'avg_order': v / n if n else 0.0,
+                'new_clients': new_by_user.get(r['id'], 0),
+                'win_rate': self._pct(n, n + l, 0) if (n + l) else None,
+                'drill': {'model': 'crm.lead', 'name': 'Won deals — %s' % r['name'],
+                          'domain': won_dom + [('user_id', '=', r['id'])]},
+                'drill_orders': {'model': 'crm.lead', 'name': 'Won deals — %s' % r['name'],
+                                 'domain': won_dom + [('user_id', '=', r['id'])]},
+            })
+
+    def _crm_new_clients(self, start, end, prev_start):
+        """Customers whose first ever won deal closed in the month."""
+        first = {}
+        for partner, d in self.env['crm.lead']._read_group(
+                self._lead_domain(open_only=False) + [('stage_id.is_won', '=', True),
+                                                      ('partner_id', '!=', False)],
+                ['partner_id'], ['date_closed:min']):
+            if d:
+                first[partner.commercial_partner_id.id] = min(first.get(partner.commercial_partner_id.id, d), d)
+        new_ids = [p for p, d in first.items() if start <= d.date() < end]
+        prev_new = sum(1 for d in first.values() if prev_start <= d.date() < start)
+        return new_ids, prev_new

@@ -16,7 +16,7 @@ export class FmSalesDashboard extends Component {
         this.action = useService("action");
         this.state = useState({
             data: null, error: null, loading: false,
-            month: false, includeDraft: true, team: false, user: false, branch: false,
+            month: false, includeDraft: true, team: false, user: false, branch: false, basis: "crm",
             section: "overview",
         });
         onWillStart(() => this.load());
@@ -29,6 +29,7 @@ export class FmSalesDashboard extends Component {
             const data = await this.orm.call("fm.sales.dashboard", "get_data", [
                 this.state.month, this.state.includeDraft,
                 this.state.team || false, this.state.user || false, this.state.branch || false,
+                this.state.basis,
             ]);
             this.state.data = data;
             this.state.month = data.month;
@@ -86,6 +87,25 @@ export class FmSalesDashboard extends Component {
         const v = ev.target.value;
         this.state[key] = v ? parseInt(v) : false;
         this.load();
+    }
+
+    onBasis(ev) {
+        this.state.basis = ev.target.value;
+        this.load();
+    }
+
+    /** words that change with the basis: won deals in CRM, or invoices */
+    get L() {
+        const crm = this.state.data && this.state.data.basis === "crm";
+        return crm ? {
+            total: "WON IN CRM", orders: "deals won", ordersIn: "deals won in", booked: "won",
+            win: "win rate", invoiced: "won in CRM", chart: "Won in CRM vs target",
+            note: "Sales = expected revenue of CRM opportunities moved to a won stage this month (by closing date). Win rate = won ÷ (won + lost) this month. Pipeline = open quotations + open CRM opportunities. Overdue = unpaid invoices past the due date.",
+        } : {
+            total: "TOTAL SALES", orders: "orders confirmed", ordersIn: "orders confirmed in", booked: "booked",
+            win: "quote win rate", invoiced: "invoiced", chart: "Invoiced sales vs target",
+            note: "Sales = invoices excluding VAT (lab tests and attestation left out). Win rate = quotations created this month that were confirmed, out of those decided. Pipeline = open quotations + open CRM opportunities. Overdue = unpaid past the due date.",
+        };
     }
 
     print() {
