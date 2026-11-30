@@ -81,11 +81,11 @@
                   <div class="o_cc_cover_left">
                     <div class="o_cc_logo_row">
                         <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo"/>
-                        <div class="o_cc_contracts_total" t-on-click="() => this.open(d.amc.drill_total)"
+                        <div class="o_cc_tile o_cc_contracts_total" t-on-click="() => this.open(d.amc.drill_total)"
                              title="All confirmed contracts and their total value (excl. VAT)">
-                            <span class="o_cc_ct_label">📄 Total contracts</span>
                             <b t-esc="num(d.amc.total)"/>
-                            <span class="o_cc_ct_value">AED <t t-esc="k(d.amc.total_value)"/> total value</span>
+                            <span>total contracts</span>
+                            <small>AED <t t-esc="k(d.amc.total_value)"/> total value</small>
                         </div>
                     </div>
                     <div class="o_cc_pill">CEO DASHBOARD</div>
