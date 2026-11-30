@@ -25,7 +25,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 
-from .fm_command_centre import RECHARGED
+from odoo.addons.fm_command_centre.models.fm_command_centre import RECHARGED
 
 
 def _d(value):
@@ -36,8 +36,8 @@ def _dt(value):
     return fields.Datetime.to_string(datetime.combine(value, time.min))
 
 
-class FmCcSalesDashboard(models.AbstractModel):
-    _name = 'fm.cc.sales.dashboard'
+class FmSalesDashboard(models.AbstractModel):
+    _name = 'fm.sales.dashboard'
     _description = 'Sales Team Dashboard data provider'
 
     # ------------------------------------------------------------------
@@ -115,6 +115,7 @@ class FmCcSalesDashboard(models.AbstractModel):
 
     @api.model
     def get_data(self, month=False, include_draft=True, team=False, user=False, branch=False):
+        self = self.sudo()  # sales managers read invoices, payments and activities they may not own
         cc = self.env['fm.command.centre']
         start, end, as_of = cc._month_bounds(month)
         prev_start = start - relativedelta(months=1)

@@ -109,6 +109,17 @@ creating a new one.
    and fails the upgrade.
    **Replaced `fm_ceo_dashboard`, `fm_exec_dashboard` and `fm_dashboards`**,
    all three now retired to stubs (see §5).
+9c. `fm_sales_dashboard` — the **Sales Team Dashboard**, under Sales (sales
+    managers): nine pages after the client's PDF (overview, leaderboard,
+    targets, quotations, pipeline, teams, customers & products,
+    collections, follow-ups). Built on `fm_command_centre`'s style and
+    revenue rules; the monthly AED target per salesperson stays on
+    `fm.cc.sales.target` there. Not auto-installed.
+9d. `fm_care_dashboard` — the **Customer Care Dashboard**, under Helpdesk
+    (helpdesk users): one page from `helpdesk.ticket` and its ratings.
+    A ticket has no branch field, so its branch is derived at read time
+    (order → visit → customer's contract/invoices → address). Not
+    auto-installed. Both read with `sudo()` behind their menu groups.
 9b. `aabaan_website_theme` — **the public website**: booking-first homepage
     at `/`, `/services` + four service pages with rate cards, `/about`,
     `/faq`, `/booking` -> `crm.lead`, branded footer and mobile action bar,

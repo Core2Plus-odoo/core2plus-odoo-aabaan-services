@@ -8,7 +8,7 @@ import { FmCommandCentre } from "@fm_command_centre/dashboard";
 /** Customer Care Dashboard — "Customer Care at a glance". Same look and
  *  helpers as the CEO Dashboard; reads Helpdesk via fm.cc.care.dashboard. */
 export class FmCareDashboard extends Component {
-    static template = "fm_command_centre.CareDashboard";
+    static template = "fm_care_dashboard.CareDashboard";
     static props = { "*": true };
 
     setup() {
@@ -22,7 +22,7 @@ export class FmCareDashboard extends Component {
         this.state.loading = true;
         this.state.error = null;
         try {
-            const data = await this.orm.call("fm.cc.care.dashboard", "get_data", [
+            const data = await this.orm.call("fm.care.dashboard", "get_data", [
                 this.state.month, this.state.team || false, this.state.branch || false,
             ]);
             this.state.data = data;
@@ -79,7 +79,7 @@ export class FmCareDashboard extends Component {
 
     cardTone(i) {
         const t = this.cardPills[i].cls;
-        return t.includes("watch") ? "o_cc_card_watch" : t.includes("bad") ? "o_cc_card_bad" : "o_cc_card_good";
+        return t.includes("watch") ? "o_cc_card_watch" : t.includes("bad") ? "o_cc_card_bad" : t.includes("muted") ? "o_cc_card_muted" : "o_cc_card_good";
     }
 
     /** requests vs fixed, last 12 months */

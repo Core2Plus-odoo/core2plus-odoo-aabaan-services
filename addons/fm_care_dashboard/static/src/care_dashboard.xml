@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <t t-name="fm_command_centre.CareDashboard">
+    <t t-name="fm_care_dashboard.CareDashboard">
         <div class="o_cc_root o_cc_care">
             <div t-if="state.error" class="alert alert-danger m-3" t-esc="state.error"/>
             <t t-if="state.data">
