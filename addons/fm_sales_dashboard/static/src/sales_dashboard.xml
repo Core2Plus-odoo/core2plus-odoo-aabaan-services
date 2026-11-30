@@ -278,7 +278,7 @@
                     <t t-call="fm_sales_dashboard.SalesHero"><t t-set="h" t-value="hero('leaderboard')"/></t>
                     <t t-call="fm_sales_dashboard.SalesHead">
                         <t t-set="n" t-value="2"/><t t-set="title" t-value="'Sales Leaderboard'"/>
-                        <t t-set="sub" t-value="d.basis === 'crm' ? 'Ranked by won deals in CRM' + (d.people === 'tag' ? ', by the salesperson tag on each deal' : '') + '. Click a row or card to see the deals.' : 'Ranked by invoiced sales. Click a row or card to see the invoices.'"/>
+                        <t t-set="sub" t-value="d.basis === 'crm' ? 'Ranked by won deals in CRM' + (d.people_mode === 'tag' ? ', by the salesperson tag on each deal' : '') + '. Click a row or card to see the deals.' : 'Ranked by invoiced sales. Click a row or card to see the invoices.'"/>
                     </t>
                     <div class="o_cc_podium" t-if="d.rows.length">
                         <div t-foreach="podium()" t-as="p" t-key="p.id" t-att-class="'o_cc_pod o_cc_pod_' + p.place" t-on-click="() => this.open(p.drill)">

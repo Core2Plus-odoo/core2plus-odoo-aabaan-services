@@ -199,7 +199,7 @@ export class FmSalesDashboard extends Component {
         switch (key) {
             case "leaderboard":
                 return { eyebrow: "Sales leaderboard", a: "Who is", b: "leading?",
-                         sub: `${d.basis === "crm" ? (d.people === "tag" ? "Ranked by won deals, per salesperson tag" : "Ranked by won deals in CRM") : "Ranked by invoiced sales"} · ${L}`,
+                         sub: `${d.basis === "crm" ? (d.people_mode === "tag" ? "Ranked by won deals, per salesperson tag" : "Ranked by won deals in CRM") : "Ranked by invoiced sales"} · ${L}`,
                          chips: d.leaders.map((l, i) => ({ v: l.name, l: l.label,
                              tone: i === 0 ? "teal" : i === 4 ? "orange" : "" })) };
             case "targets": {
