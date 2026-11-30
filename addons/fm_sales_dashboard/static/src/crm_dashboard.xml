@@ -231,7 +231,7 @@
                         <h3 class="o_cc_h3">💎 Biggest open opportunities</h3>
                         <t t-call="fm_sales_dashboard.CrmLines"><t t-set="lines" t-value="d.biggest"/><t t-set="mode" t-value="'open'"/></t>
                     </div>
-                    <div class="o_cc_split2">
+                    <div>
                         <div class="o_cc_panel">
                             <h3 class="o_cc_h3">🏆 Recently won</h3>
                             <t t-call="fm_sales_dashboard.CrmLines"><t t-set="lines" t-value="d.recent_won"/><t t-set="mode" t-value="'won'"/></t>

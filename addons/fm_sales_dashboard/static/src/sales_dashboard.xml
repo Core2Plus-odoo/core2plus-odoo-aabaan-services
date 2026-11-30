@@ -446,11 +446,11 @@
                             </div>
                         </div>
                     </div>
-                    <div class="o_cc_split2">
-                        <div class="o_cc_panel">
-                            <h3 class="o_cc_h3">📄 Quotations vs confirmed orders</h3>
-                            <t t-call="fm_sales_dashboard.QuoteChart"/>
-                        </div>
+                    <div class="o_cc_panel">
+                        <h3 class="o_cc_h3">📄 Quotations vs confirmed orders</h3>
+                        <t t-call="fm_sales_dashboard.QuoteChart"/>
+                    </div>
+                    <div>
                         <div class="o_cc_panel">
                             <h3 class="o_cc_h3">👤 Quotations by salesperson</h3>
                             <table class="o_cc_table o_cc_table_dark o_cc_table_tight">

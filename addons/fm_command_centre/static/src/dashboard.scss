@@ -1164,3 +1164,10 @@ $cc-grps: ($cc-navy, $cc-blue, $cc-orange, $cc-teal, $cc-green, $cc-amber-bg, #8
     button { border: 0; background: #fff; font-size: 11px; font-weight: 700; color: $cc-muted; padding: 3px 9px; }
     button.active { background: $cc-navy; color: #fff; }
 }
+
+// tables never cut off: numbers and dates stay on one line, a wide table scrolls
+.o_cc_root.o_cc_sales {
+    .o_cc_panel { overflow-x: auto; }
+    .o_cc_table_tight { th, td { white-space: nowrap; } td.o_cc_clip { white-space: nowrap; max-width: 260px; } }
+    .o_cc_split2 > .o_cc_panel { min-width: 0; }
+}
