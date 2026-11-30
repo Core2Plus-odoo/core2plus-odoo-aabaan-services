@@ -365,7 +365,9 @@ class FmSalesDashboard(models.AbstractModel):
 
     def _months(self, ctx, target_total):
         Sale = self.env['sale.order']
-        first = ctx['start'] - relativedelta(months=11)
+        # All time has no month of its own: the 12 months run up to this one
+        anchor = ctx['as_of'].replace(day=1) if ctx.get('all_time') else ctx['start']
+        first = anchor - relativedelta(months=11)
         out = []
         for i in range(12):
             s = first + relativedelta(months=i)
