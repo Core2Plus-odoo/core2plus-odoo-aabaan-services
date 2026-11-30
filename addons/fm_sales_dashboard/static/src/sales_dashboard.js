@@ -16,7 +16,7 @@ export class FmSalesDashboard extends Component {
         this.action = useService("action");
         this.state = useState({
             data: null, error: null, loading: false,
-            month: false, includeDraft: true, team: false, user: false, branch: false, basis: "crm",
+            month: "all", includeDraft: true, team: false, user: false, branch: false, basis: "crm",
             section: "overview",
         });
         onWillStart(() => this.load());
@@ -65,9 +65,16 @@ export class FmSalesDashboard extends Component {
     }
 
     shiftMonth(step) {
-        const [y, m] = this.state.month.split("-").map(Number);
+        const ref = this.state.month === "all" ? new Date().toISOString().slice(0, 7) : this.state.month;
+        const [y, m] = ref.split("-").map(Number);
+        if (this.state.month === "all") step = 0;
         const d = new Date(y, m - 1 + step, 1);
         this.state.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        this.load();
+    }
+
+    allTime() {
+        this.state.month = "all";
         this.load();
     }
 
