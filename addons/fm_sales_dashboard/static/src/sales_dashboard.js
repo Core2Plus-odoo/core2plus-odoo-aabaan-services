@@ -337,7 +337,7 @@ export class FmSalesDashboard extends Component {
     }
 
     tone(pct) {
-        if (pct === null || pct === undefined) return "o_cc_fill_muted";
+        if (pct === null || pct === undefined) return "o_cc_fill_navy";
         return pct >= 100 ? "o_cc_fill_teal" : pct >= 70 ? "o_cc_fill_navy" : "o_cc_fill_orange";
     }
 

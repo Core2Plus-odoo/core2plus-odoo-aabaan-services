@@ -1093,3 +1093,9 @@ $cc-grps: ($cc-navy, $cc-blue, $cc-orange, $cc-teal, $cc-green, $cc-amber-bg, #8
         .o_cc_hero_chip { min-width: 0; flex: 1 1 40%; }
     }
 }
+
+// Sales Team Dashboard pages are full reports: one per row even under "All"
+@media screen {
+    .o_cc_root.o_cc_sales .o_cc_pages { grid-template-columns: minmax(0, 1fr) !important; max-width: 1500px; margin: 0 auto; }
+    .o_cc_root.o_cc_sales .o_cc_split2.o_cc_split_rank { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
+}
