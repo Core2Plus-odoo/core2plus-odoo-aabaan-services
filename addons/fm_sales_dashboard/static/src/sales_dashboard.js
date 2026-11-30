@@ -16,7 +16,7 @@ export class FmSalesDashboard extends Component {
         this.action = useService("action");
         this.state = useState({
             data: null, error: null, loading: false,
-            month: "all", includeDraft: true, team: false, user: false, branch: false, basis: "crm", perf: "tag",
+            month: "all", includeDraft: true, team: false, user: false, branch: false, basis: "crm", perf: "tag", people: "tag",
             section: "overview",
         });
         onWillStart(() => this.load());
@@ -29,7 +29,7 @@ export class FmSalesDashboard extends Component {
             const data = await this.orm.call("fm.sales.dashboard", "get_data", [
                 this.state.month, this.state.includeDraft,
                 this.state.team || false, this.state.user || false, this.state.branch || false,
-                this.state.basis,
+                this.state.basis, this.state.people,
             ]);
             this.state.data = data;
             this.state.month = data.month;
@@ -93,6 +93,11 @@ export class FmSalesDashboard extends Component {
     onFilter(key, ev) {
         const v = ev.target.value;
         this.state[key] = v ? parseInt(v) : false;
+        this.load();
+    }
+
+    onPeople(ev) {
+        this.state.people = ev.target.value;
         this.load();
     }
 
@@ -194,7 +199,7 @@ export class FmSalesDashboard extends Component {
         switch (key) {
             case "leaderboard":
                 return { eyebrow: "Sales leaderboard", a: "Who is", b: "leading?",
-                         sub: `Ranked by invoiced sales · ${L}`,
+                         sub: `${d.basis === "crm" ? (d.people === "tag" ? "Ranked by won deals, per salesperson tag" : "Ranked by won deals in CRM") : "Ranked by invoiced sales"} · ${L}`,
                          chips: d.leaders.map((l, i) => ({ v: l.name, l: l.label,
                              tone: i === 0 ? "teal" : i === 4 ? "orange" : "" })) };
             case "targets": {
