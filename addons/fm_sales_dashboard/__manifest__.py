@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'FM Sales Team Dashboard',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Sales',
     'summary': 'Sales Team Dashboard: salespeople against target, quotations, '
                'pipeline, teams, customers, collections and follow-ups',
@@ -22,6 +22,13 @@ Dashboard, for sales managers:
 7. Customers & Products — top customers, services and categories.
 8. Collections — receivables by age, salesperson and customer.
 9. Follow-ups — planned activities on quotes, deals and customers.
+
+A **CRM Dashboard** (CRM app and CEO Dashboard) shows the CRM pipeline
+exactly as it stands, stage by stage with the board's own totals, then
+lets it be filtered by period, team, salesperson, service and channel:
+KPIs, created/won/lost trend, forecast by expected closing, salespeople,
+services, teams, channels, pipeline health, ageing, lost reasons,
+activities and the biggest, latest won and latest lost deals.
 
 Sales are read from CRM by default: the expected revenue of opportunities
 moved to a won stage in the month, credited to the opportunity's

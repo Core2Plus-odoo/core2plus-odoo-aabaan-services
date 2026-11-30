@@ -1126,3 +1126,35 @@ $cc-grps: ($cc-navy, $cc-blue, $cc-orange, $cc-teal, $cc-green, $cc-amber-bg, #8
     .o_cc_teamcards { grid-template-columns: repeat(auto-fill, minmax(260px, 320px)); }
     .o_cc_hero_chip b { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 }
+
+// ---------- CRM Dashboard (fm_sales_dashboard) ----------
+.o_cc_root.o_cc_crm {
+    .o_cc_monthpick { width: auto; }
+    .o_crm_kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 4px; }
+    .o_cc_svg .o_cc_bar_orange { fill: $cc-orange; }
+    .o_crm_board { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .o_crm_col {
+        border: 1px solid $cc-line; border-top: 4px solid $cc-blue; border-radius: 10px; padding: 10px 12px;
+        cursor: pointer; display: flex; flex-direction: column; gap: 2px; background: #fff;
+        &:hover { box-shadow: 0 2px 10px rgba(28, 47, 87, .08); }
+        .o_cc_minibar { margin-top: 6px; div { background: $cc-blue; height: 100%; border-radius: 4px; } }
+        &.o_crm_won { border-top-color: $cc-teal; .o_crm_col_value { color: $cc-teal; } .o_cc_minibar div { background: $cc-teal; } }
+        &.o_crm_lost { border-top-color: $cc-orange; .o_crm_col_value { color: $cc-orange; } .o_cc_minibar div { background: $cc-orange; } }
+    }
+    .o_crm_col_name { font-weight: 700; color: $cc-muted; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .o_crm_col_value { font-size: 20px; color: $cc-navy; }
+    .o_crm_col_count { font-size: 12px; color: $cc-muted; }
+    .o_crm_weighted { background: $cc-teal; }
+    .o_cc_age_a60 { background: $cc-blue; }
+    .o_cc_age_a90 { background: $cc-navy; }
+    .o_crm_health { display: flex; flex-direction: column; gap: 6px; }
+    .o_crm_hrow {
+        display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; background: $cc-soft; cursor: pointer;
+        b { display: block; color: $cc-ink; } small { display: block; color: $cc-muted; font-size: 11px; }
+        .text-end b { font-size: 20px; color: $cc-navy; }
+        &.o_crm_hot { background: #fff8e6; border-left: 4px solid $cc-amber-bg; .text-end b { color: $cc-orange; } }
+    }
+    .o_crm_hicon { font-size: 20px; width: 28px; text-align: center; }
+    .o_crm_acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; .o_cc_alert { margin: 0; } }
+    @media (max-width: 991px) { .o_crm_kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}

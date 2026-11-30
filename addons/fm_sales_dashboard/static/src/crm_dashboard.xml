@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="fm_sales_dashboard.CrmLines">
+        <table class="o_cc_table o_cc_table_dark o_cc_table_tight">
+            <thead><tr><th>Opportunity</th><th>Customer</th><th>Salesperson</th><th t-if="mode === 'open'">Stage</th><th t-esc="mode === 'open' ? 'Closing' : 'Date'"/><th class="text-end">Value</th></tr></thead>
+            <tbody>
+                <tr t-foreach="lines" t-as="o" t-key="o.id" t-on-click="() => this.openDrill(o.drill)">
+                    <td class="o_cc_strong o_cc_clip" t-att-title="o.name" t-esc="o.name"/>
+                    <td class="o_cc_clip" t-att-title="o.customer" t-esc="o.customer"/>
+                    <td class="o_cc_clip" t-esc="o.user or '—'"/>
+                    <td t-if="mode === 'open'"><span class="o_cc_tag" t-esc="o.stage"/></td>
+                    <td t-if="mode === 'open'" t-att-class="o.late ? 'o_cc_bad' : ''" t-esc="o.close or '—'"/>
+                    <td t-else="" t-esc="o.closed or '—'"/>
+                    <td class="text-end o_cc_strong" t-esc="aed(o.value)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p class="o_cc_empty" t-if="!lines.length">Nothing here.</p>
+    </t>
+
+    <t t-name="fm_sales_dashboard.CrmBreakdown">
+        <table class="o_cc_table o_cc_table_dark o_cc_table_tight">
+            <thead><tr><th t-esc="title"/><th>Open</th><th>Open value</th><th>Won</th><th>Won value</th><th>Lost</th><th>Win rate</th></tr></thead>
+            <tbody>
+                <tr t-foreach="rows" t-as="r" t-key="r.id" t-on-click="() => this.openDrill(r.drill)">
+                    <td class="o_cc_strong o_cc_clip" t-att-title="r.name" t-esc="r.name"/>
+                    <td t-esc="r.open"/><td t-esc="aed(r.open_v)"/>
+                    <td class="o_cc_good" t-esc="r.won"/><td class="o_cc_strong" t-esc="aed(r.won_v)"/>
+                    <td t-esc="r.lost"/>
+                    <td class="o_cc_achcell"><div class="o_cc_minibar" t-if="r.win_rate !== null"><div t-att-class="r.win_rate >= 50 ? 'o_cc_fill_teal' : 'o_cc_fill_orange'" t-att-style="'width:' + r.win_rate + '%'"/></div><small t-esc="pct(r.win_rate)"/></td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="o_cc_empty" t-if="!rows.length">Nothing here.</p>
+    </t>
+
+    <t t-name="fm_sales_dashboard.CrmDashboard">
+        <div class="o_cc_root o_cc_sales o_cc_crm">
+            <div class="o_cc_toolbar d-print-none">
+                <select class="form-select o_cc_service" t-on-change="onPeriod">
+                    <t t-if="state.data">
+                        <option t-foreach="state.data.periods" t-as="p" t-key="p.key" t-att-value="p.key"
+                                t-att-selected="state.period === p.key" t-esc="p.label"/>
+                    </t>
+                </select>
+                <input t-if="state.period === 'month'" type="month" class="form-control o_cc_monthpick" t-att-value="state.month or ''" t-on-change="onMonth"/>
+                <t t-if="state.data">
+                    <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('team', ev)">
+                        <option value="" t-att-selected="!state.team">All sales teams</option>
+                        <option t-foreach="state.data.team_options" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="state.team === o.id"><t t-esc="o.name"/> (<t t-esc="o.count"/>)</option>
+                    </select>
+                    <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('user', ev)">
+                        <option value="" t-att-selected="!state.user">All salespeople</option>
+                        <option t-foreach="state.data.user_options" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="state.user === o.id"><t t-esc="o.name"/> (<t t-esc="o.count"/>)</option>
+                    </select>
+                    <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('source', ev)">
+                        <option value="" t-att-selected="!state.source">All services / sources</option>
+                        <option t-foreach="state.data.source_options" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="state.source === o.id"><t t-esc="o.name"/> (<t t-esc="o.count"/>)</option>
+                    </select>
+                    <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('medium', ev)">
+                        <option value="" t-att-selected="!state.medium">All channels</option>
+                        <option t-foreach="state.data.medium_options" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="state.medium === o.id"><t t-esc="o.name"/> (<t t-esc="o.count"/>)</option>
+                    </select>
+                    <button t-if="state.data.filtered" class="btn btn-light" t-on-click="reset">✕ Clear filters</button>
+                </t>
+                <div class="o_cc_tools">
+                    <span t-if="state.loading" class="o_cc_loading"><i class="fa fa-circle-o-notch fa-spin"/> Loading…</span>
+                    <span t-elif="state.data" class="text-muted small">Updated <t t-esc="state.data.generated"/></span>
+                    <button class="btn btn-light" t-on-click="() => this.load()" title="Refresh"><i class="fa fa-refresh"/></button>
+                    <button class="btn btn-primary" t-on-click="print"><i class="fa fa-print"/> Print / PDF</button>
+                </div>
+            </div>
+
+            <div t-if="state.error" class="alert alert-danger m-3" t-esc="state.error"/>
+
+            <div t-if="state.data" class="o_cc_pages o_cc_single" t-att-class="{'o_cc_busy': state.loading}">
+                <t t-set="d" t-value="state.data"/>
+                <t t-set="kp" t-value="d.kpi"/>
+                <section class="o_cc_page">
+                    <!-- ============ BAND ============ -->
+                    <div class="o_cc_hero_band">
+                        <div class="o_cc_hero_band_text">
+                            <span class="o_cc_hero_eyebrow">CRM dashboard · <t t-esc="d.period_label"/></span>
+                            <h2>The pipeline <span>as it is</span></h2>
+                            <small t-if="!d.filtered">Exactly what CRM shows: every opportunity, every stage total. Use the filters to narrow it down.</small>
+                            <small t-else="">Filtered view. Clear the filters to get back to the full CRM pipeline.</small>
+                        </div>
+                        <div class="o_cc_hero_chips">
+                            <div class="o_cc_hero_chip o_cc_clickable" t-on-click="() => this.openDrill(kp.drill_all)"><b>AED <t t-esc="k(kp.all_value)"/></b><span><t t-esc="kp.all"/> opportunities in CRM</span></div>
+                            <div class="o_cc_hero_chip o_cc_clickable" t-on-click="() => this.openDrill(kp.drill_open)"><b>AED <t t-esc="k(kp.open_value)"/></b><span><t t-esc="kp.open"/> open</span></div>
+                            <div class="o_cc_hero_chip o_cc_chip_teal o_cc_clickable" t-on-click="() => this.openDrill(kp.drill_won)"><b>AED <t t-esc="k(kp.won_value)"/></b><span><t t-esc="kp.won"/> won</span></div>
+                            <div class="o_cc_hero_chip o_cc_chip_orange o_cc_clickable" t-on-click="() => this.openDrill(kp.drill_lost)"><b>AED <t t-esc="k(kp.lost_value)"/></b><span><t t-esc="kp.lost"/> lost</span></div>
+                            <div class="o_cc_hero_chip"><b t-esc="pct(kp.win_rate, 1)"/><span>win rate (deals)</span></div>
+                        </div>
+                    </div>
+
+                    <!-- ============ KPIs ============ -->
+                    <div class="o_cc_kpis o_crm_kpis">
+                        <div class="o_cc_kpi o_cc_bg_navy" t-on-click="() => this.openDrill(kp.drill_open)"><b t-esc="aed(kp.weighted)"/><span>weighted open pipeline</span><small>expected × probability</small></div>
+                        <div class="o_cc_kpi o_cc_bg_blue"><b t-esc="aed(kp.avg_open)"/><span>average open deal</span></div>
+                        <div class="o_cc_kpi o_cc_bg_teal"><b t-esc="aed(kp.avg_won)"/><span>average won deal</span></div>
+                        <div class="o_cc_kpi o_cc_bg_blue"><b t-esc="pct(kp.value_win_rate, 1)"/><span>win rate (value)</span><small>won ÷ (won + lost) AED</small></div>
+                        <div class="o_cc_kpi o_cc_bg_navy"><b t-esc="kp.cycle === null ? '—' : kp.cycle + ' d'"/><span>average days to close</span></div>
+                        <div class="o_cc_kpi o_cc_bg_orange" t-on-click="() => this.openDrill(kp.drill_new)"><b t-esc="kp.new"/><span>new opportunities</span><small t-esc="d.period_label"/></div>
+                    </div>
+
+                    <!-- ============ STAGE BOARD ============ -->
+                    <div class="o_cc_panel">
+                        <h3 class="o_cc_h3">🗂️ Pipeline by stage <small class="text-muted">— same columns and totals as the CRM board</small></h3>
+                        <div class="o_crm_board">
+                            <div t-foreach="d.stages" t-as="s" t-key="s.id" t-att-class="'o_crm_col ' + stageClass(s.kind)" t-on-click="() => this.openDrill(s.drill)">
+                                <span class="o_crm_col_name" t-esc="s.label"/>
+                                <b class="o_crm_col_value">AED <t t-esc="k(s.value)"/></b>
+                                <span class="o_crm_col_count"><t t-esc="s.count"/> opportunities · <t t-esc="s.share"/>%</span>
+                                <div class="o_cc_minibar"><div t-att-style="'width:' + width(s.count, d.stage_count_max) + '%'"/></div>
+                            </div>
+                        </div>
+                        <p class="o_cc_empty" t-if="!d.stages.length">No opportunities for these filters.</p>
+                    </div>
+
+                    <div class="o_cc_split2">
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">📈 Created, won and lost — last 12 months</h3>
+                            <div class="o_cc_legend"><span class="o_cc_lg_amc">Created</span><span class="o_cc_lg_teal">Won</span><span class="o_cc_lg_cash">Lost</span></div>
+                            <t t-set="tc" t-value="trendChart()"/>
+                            <svg class="o_cc_svg" t-att-viewBox="'0 0 ' + tc.W + ' ' + tc.H" preserveAspectRatio="xMidYMid meet">
+                                <t t-foreach="tc.ticks" t-as="t" t-key="t_index">
+                                    <line t-att-x1="tc.L" t-att-x2="tc.right" t-att-y1="t.y" t-att-y2="t.y" class="o_cc_grid"/>
+                                    <text t-att-x="tc.L - 5" t-att-y="t.y + 4" text-anchor="end" class="o_cc_axis" t-esc="t.label"/>
+                                </t>
+                                <t t-foreach="tc.bars" t-as="b" t-key="b_index">
+                                    <rect t-att-x="b.c.x" t-att-y="b.c.y" t-att-width="tc.bw" t-att-height="b.c.h" class="o_cc_bar_amc"/>
+                                    <rect t-att-x="b.w.x" t-att-y="b.w.y" t-att-width="tc.bw" t-att-height="b.w.h" class="o_cc_bar_teal"/>
+                                    <rect t-att-x="b.l.x" t-att-y="b.l.y" t-att-width="tc.bw" t-att-height="b.l.h" class="o_cc_bar_orange"/>
+                                    <text t-att-x="b.cx" t-att-y="tc.H - 6" text-anchor="middle" t-att-class="'o_cc_axis' + (b.last ? ' o_cc_axis_b' : '')" t-esc="b.label"/>
+                                </t>
+                            </svg>
+                            <p class="o_cc_tablenote">By creation date, closing date (won) and closing or stage date (lost). Imported opportunities carry their import date.</p>
+                        </div>
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">🔮 Forecast — open deals by expected closing</h3>
+                            <div class="o_cc_hbar" t-foreach="d.forecast" t-as="f" t-key="f.key">
+                                <span class="o_cc_hbar_label"><b t-esc="f.label"/><small><t t-esc="f.count"/> deals</small></span>
+                                <div class="o_cc_hbar_track o_cc_track_double">
+                                    <div t-att-class="'o_cc_hbar_fill ' + (f.key === 'overdue' ? 'o_cc_fill_orange' : f.key === 'none' ? 'o_cc_fill_muted' : 'o_cc_fill_navy')" t-att-style="'width:' + width(f.value, d.forecast_max) * 0.7 + '%'"/>
+                                    <div class="o_cc_weighted o_crm_weighted" t-att-style="'width:' + width(f.weighted, d.forecast_max) * 0.7 + '%'"/>
+                                    <span class="o_cc_hbar_val"><b>AED <t t-esc="k(f.value)"/></b><small>weighted <t t-esc="k(f.weighted)"/></small></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ============ SALESPEOPLE ============ -->
+                    <div class="o_cc_panel">
+                        <h3 class="o_cc_h3">👤 Salespeople</h3>
+                        <table class="o_cc_table o_cc_table_dark o_cc_table_tight">
+                            <thead><tr><th>#</th><th>Salesperson</th><th>Open</th><th>Open value</th><th>Weighted</th><th>Won</th><th>Won value</th><th>Lost</th><th>Win rate</th><th>Avg won deal</th><th>Late activities</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="d.by_user" t-as="r" t-key="r.id" t-on-click="() => this.openDrill(r.drill)">
+                                    <td class="o_cc_rank" t-esc="rank(r_index)"/>
+                                    <td><div class="o_cc_person"><span class="o_cc_avatar o_cc_avatar_navy" t-esc="r.initials"/><b t-esc="r.name"/></div></td>
+                                    <td t-esc="r.open"/><td t-esc="aed(r.open_v)"/><td t-esc="aed(r.weighted)"/>
+                                    <td class="o_cc_good" t-esc="r.won"/><td class="o_cc_strong" t-esc="aed(r.won_v)"/>
+                                    <td t-esc="r.lost"/>
+                                    <td class="o_cc_achcell"><div class="o_cc_minibar" t-if="r.win_rate !== null"><div t-att-class="r.win_rate >= 50 ? 'o_cc_fill_teal' : 'o_cc_fill_orange'" t-att-style="'width:' + r.win_rate + '%'"/></div><small t-esc="pct(r.win_rate)"/></td>
+                                    <td t-esc="r.won ? aed(r.avg_won) : '—'"/>
+                                    <td><span t-att-class="'o_cc_count' + (r.late_acts ? ' o_cc_count_bad' : '')" t-esc="r.late_acts"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="o_cc_split2">
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">🧹 By service / source</h3>
+                            <t t-call="fm_sales_dashboard.CrmBreakdown"><t t-set="rows" t-value="d.by_source"/><t t-set="title" t-value="'Service / source'"/></t>
+                        </div>
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">🧭 By sales team</h3>
+                            <t t-call="fm_sales_dashboard.CrmBreakdown"><t t-set="rows" t-value="d.by_team"/><t t-set="title" t-value="'Team'"/></t>
+                            <h3 class="o_cc_h3">📣 By channel</h3>
+                            <t t-call="fm_sales_dashboard.CrmBreakdown"><t t-set="rows" t-value="d.by_medium"/><t t-set="title" t-value="'Channel'"/></t>
+                        </div>
+                    </div>
+
+                    <!-- ============ HEALTH ============ -->
+                    <div class="o_cc_split2">
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">🩺 Pipeline health — open deals that need attention</h3>
+                            <div class="o_crm_health">
+                                <div t-foreach="d.health" t-as="h" t-key="h.key" t-att-class="'o_crm_hrow' + (h.count ? ' o_crm_hot' : '')" t-on-click="() => this.openDrill(h.drill)">
+                                    <span class="o_crm_hicon" t-esc="h.icon"/>
+                                    <div class="flex-grow-1"><b t-esc="h.label"/><small t-esc="h.hint"/></div>
+                                    <div class="text-end"><b t-esc="h.count"/><small><t t-esc="h.pct"/>% of open<t t-if="h.value"> · AED <t t-esc="k(h.value)"/></t></small></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">⏳ Age of open deals</h3>
+                            <div class="o_cc_hbar" t-foreach="d.ages" t-as="a" t-key="a.key" t-on-click="() => this.openDrill(a.drill)">
+                                <span class="o_cc_hbar_label o_cc_strong" t-esc="a.label"/>
+                                <div class="o_cc_hbar_track"><div t-att-class="'o_cc_hbar_fill o_cc_age_' + a.key" t-att-style="'width:' + width(a.count, d.age_max) * 0.7 + '%'"/><span class="o_cc_hbar_val"><b t-esc="a.count"/> · AED <t t-esc="k(a.value)"/></span></div>
+                            </div>
+                            <h3 class="o_cc_h3">❌ Lost reasons</h3>
+                            <div class="o_cc_hbar" t-foreach="d.reasons" t-as="r" t-key="r_index" t-on-click="() => this.openDrill(r.drill)">
+                                <span class="o_cc_hbar_label o_cc_strong" t-esc="r.label"/>
+                                <div class="o_cc_hbar_track"><div class="o_cc_hbar_fill o_cc_fill_orange" t-att-style="'width:' + width(r.count, d.reason_max) * 0.7 + '%'"/><span class="o_cc_hbar_val"><b t-esc="r.count"/> · AED <t t-esc="k(r.value)"/></span></div>
+                            </div>
+                            <p class="o_cc_empty" t-if="!d.reasons.length">No lost deals.</p>
+                            <h3 class="o_cc_h3">⏰ Activities on open deals</h3>
+                            <div class="o_crm_acts">
+                                <div class="o_cc_alert o_cc_alert_orange" t-on-click="() => this.openDrill(d.activities.drill_late)"><b t-esc="d.activities.late"/><span>overdue</span></div>
+                                <div class="o_cc_alert" t-on-click="() => this.openDrill(d.activities.drill_today)"><b t-esc="d.activities.today"/><span>due today</span></div>
+                                <div class="o_cc_alert" t-on-click="() => this.openDrill(d.activities.drill_week)"><b t-esc="d.activities.week"/><span>next 7 days</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ============ DEALS ============ -->
+                    <div class="o_cc_panel">
+                        <h3 class="o_cc_h3">💎 Biggest open opportunities</h3>
+                        <t t-call="fm_sales_dashboard.CrmLines"><t t-set="lines" t-value="d.biggest"/><t t-set="mode" t-value="'open'"/></t>
+                    </div>
+                    <div class="o_cc_split2">
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">🏆 Recently won</h3>
+                            <t t-call="fm_sales_dashboard.CrmLines"><t t-set="lines" t-value="d.recent_won"/><t t-set="mode" t-value="'won'"/></t>
+                        </div>
+                        <div class="o_cc_panel">
+                            <h3 class="o_cc_h3">🥀 Recently lost</h3>
+                            <t t-call="fm_sales_dashboard.CrmLines"><t t-set="lines" t-value="d.recent_lost"/><t t-set="mode" t-value="'lost'"/></t>
+                        </div>
+                    </div>
+                    <p class="o_cc_tablenote">Open = active opportunities not in a won stage or a "Lost" stage. Won = in a won stage. Lost = archived as lost or in a "Lost" stage. Values are the expected revenue entered on each opportunity. Click any figure to open the records behind it.</p>
+                </section>
+            </div>
+        </div>
+    </t>
+</templates>
