@@ -11,3 +11,9 @@ access_re_payment_plan_line_user,re.payment.plan.line user,model_re_payment_plan
 access_re_payment_plan_line_manager,re.payment.plan.line manager,model_re_payment_plan_line,aabaan_real_estate.group_re_manager,1,1,1,1
 access_re_amenity_user,re.amenity user,model_re_amenity,aabaan_real_estate.group_re_user,1,1,1,0
 access_re_amenity_manager,re.amenity manager,model_re_amenity,aabaan_real_estate.group_re_manager,1,1,1,1
+access_re_developer_read,re.developer read (internal users),model_re_developer,base.group_user,1,0,0,0
+access_re_project_read,re.project read (internal users),model_re_project,base.group_user,1,0,0,0
+access_re_unit_read,re.unit read (internal users),model_re_unit,base.group_user,1,0,0,0
+access_re_unit_image_read,re.unit.image read (internal users),model_re_unit_image,base.group_user,1,0,0,0
+access_re_payment_plan_line_read,re.payment.plan.line read (internal users),model_re_payment_plan_line,base.group_user,1,0,0,0
+access_re_amenity_read,re.amenity read (internal users),model_re_amenity,base.group_user,1,0,0,0
