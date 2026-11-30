@@ -311,7 +311,7 @@ class FmSalesDashboard(models.AbstractModel):
         out = {
             'company': company.name, 'company_id': company.id,
             'basis': 'crm' if self._crm() else 'invoice',
-            'people': self.env.context.get('sd_people', 'user'),
+            'people_mode': self.env.context.get('sd_people', 'user'),
             'tagline': company.fm_cc_tagline or '',
             'all_time': ctx.get('all_time', False),
             'month': 'all' if ctx.get('all_time') else start.strftime('%Y-%m'),
