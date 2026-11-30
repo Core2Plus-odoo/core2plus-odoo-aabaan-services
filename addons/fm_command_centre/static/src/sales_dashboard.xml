@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="fm_command_centre.SalesHead">
+        <div class="o_cc_brandbar">
+            <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo_sm"/>
+            <span class="o_cc_eyebrow">SALES TEAM DASHBOARD</span>
+        </div>
+        <div class="o_cc_head">
+            <span class="o_cc_num" t-esc="n"/>
+            <h2 t-esc="title"/>
+        </div>
+        <p class="o_cc_sub" t-esc="sub"/>
+    </t>
+
+    <t t-name="fm_command_centre.SalesFooter">
+        <div class="o_cc_footer">
+            <span t-esc="d.tagline"/>
+            <span>Sales Team Dashboard · <t t-esc="page"/> / 10</span>
+        </div>
+    </t>
+
+    <t t-name="fm_command_centre.SalesDashboard">
+        <div class="o_cc_root o_cc_sales">
+            <div class="o_cc_toolbar d-print-none">
+                <div class="o_cc_month">
+                    <button class="btn btn-light" t-on-click="() => this.shiftMonth(-1)" title="Previous month">‹</button>
+                    <input type="month" class="form-control" t-att-value="state.month or ''" t-on-change="onMonth"/>
+                    <button class="btn btn-light" t-on-click="() => this.shiftMonth(1)" title="Next month">›</button>
+                </div>
+                <label class="o_cc_switch">
+                    <input type="checkbox" t-att-checked="state.includeDraft" t-on-change="toggleDraft"/>
+                    <span>Include draft invoices</span>
+                </label>
+                <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('team', ev)">
+                    <option value="" t-att-selected="!state.team">All sales teams</option>
+                    <t t-if="state.data">
+                        <option t-foreach="state.data.team_options" t-as="o" t-key="o.id" t-att-value="o.id"
+                                t-att-selected="state.team === o.id" t-esc="o.name"/>
+                    </t>
+                </select>
+                <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('user', ev)">
+                    <option value="" t-att-selected="!state.user">All salespeople</option>
+                    <t t-if="state.data">
+                        <option t-foreach="state.data.user_options" t-as="o" t-key="o.id" t-att-value="o.id"
+                                t-att-selected="state.user === o.id" t-esc="o.name"/>
+                    </t>
+                </select>
+                <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('branch', ev)">
+                    <option value="" t-att-selected="!state.branch">All branches</option>
+                    <t t-if="state.data">
+                        <option t-foreach="state.data.branch_options" t-as="o" t-key="o.id" t-att-value="o.id"
+                                t-att-selected="state.branch === o.id" t-esc="o.name"/>
+                    </t>
+                </select>
+                <div class="o_cc_break"/>
+                <div class="o_cc_sections" role="tablist">
+                    <t t-foreach="sectionList" t-as="sec" t-key="sec.key">
+                        <button t-att-class="'o_cc_sec' + (state.section === sec.key ? ' active' : '')"
+                                t-on-click="() => this.selectSection(sec.key)">
+                            <span class="o_cc_sec_num" t-esc="sec.num"/> <t t-esc="sec.label"/>
+                        </button>
+                    </t>
+                    <button t-att-class="'o_cc_sec' + (state.section === 'all' ? ' active' : '')"
+                            t-on-click="() => this.selectSection('all')">All</button>
+                </div>
+                <div class="o_cc_tools">
+                    <span t-if="state.loading" class="o_cc_loading"><i class="fa fa-circle-o-notch fa-spin"/> Loading…</span>
+                    <span t-elif="state.data" class="text-muted small">Updated <t t-esc="state.data.generated"/></span>
+                    <button class="btn btn-light" t-on-click="() => this.load()" title="Refresh"><i class="fa fa-refresh"/></button>
+                    <button class="btn btn-primary" t-on-click="print"><i class="fa fa-print"/> Print / PDF</button>
+                </div>
+            </div>
+
+            <div t-if="state.error" class="alert alert-danger m-3" t-esc="state.error"/>
+
+            <div t-if="state.data" class="o_cc_pages" t-att-class="{'o_cc_busy': state.loading, 'o_cc_single': state.section !== 'all'}">
+                <t t-set="d" t-value="state.data"/>
+                <t t-set="c" t-value="d.cover"/>
+
+                <!-- ============ COVER ============ -->
+                <section class="o_cc_page o_cc_cover">
+                  <div class="o_cc_cover_left">
+                    <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo"/>
+                    <div class="o_cc_pill">SALES TEAM DASHBOARD</div>
+                    <h1>One Team, <span>One Target</span></h1>
+                    <p class="o_cc_lead">Invoiced sales, targets, quotations, pipeline and collections for every salesperson and team, in one view.</p>
+                    <div class="o_cc_chips">
+                        <span>📅 <t t-esc="d.month_label"/></span>
+                        <span>👥 <t t-esc="d.people"/> salespeople</span>
+                        <span>🧭 <t t-esc="d.team_count"/> teams</span>
+                        <span class="o_cc_chip_odoo">🟣 Source: Odoo</span>
+                    </div>
+                  </div>
+                  <div class="o_cc_cover_right">
+                    <div class="o_cc_hero" t-on-click="() => this.open(c.drill_sales)">
+                        <div class="o_cc_hero_top">
+                            <div>
+                                <div class="o_cc_hero_label">TOTAL SALES</div>
+                                <div class="o_cc_hero_value">AED <t t-esc="k(c.total)"/></div>
+                            </div>
+                            <div class="text-end">
+                                <div class="o_cc_hero_target" t-if="c.target">Target AED <t t-esc="k(c.target)"/> · <t t-esc="pct(c.achieved, 1)"/></div>
+                                <div class="o_cc_hero_target" t-else="">Target not set</div>
+                                <div class="o_cc_hero_ach" t-if="c.delta !== null"><t t-esc="delta(c.delta)"/> vs <t t-esc="d.prev_month_label"/></div>
+                            </div>
+                        </div>
+                        <div class="o_cc_split" t-if="c.target">
+                            <div class="o_cc_split_amc" t-att-style="'flex:' + Math.max(Math.min(c.total, c.target), 0.0001)">Achieved · AED <t t-esc="k(c.total)"/> · <t t-esc="pct(c.achieved, 1)"/></div>
+                            <div class="o_cc_split_cash" t-if="c.gap" t-att-style="'flex:' + c.gap">Gap · AED <t t-esc="k(c.gap)"/> · <t t-esc="pct(c.gap_share, 1)"/></div>
+                        </div>
+                    </div>
+                    <div class="o_cc_tiles4">
+                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span>orders confirmed</span><small>AED <t t-esc="k(c.orders_value)"/> booked</small></div>
+                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_new)"><b t-esc="c.new_clients"/><span>new clients</span><small t-if="c.new_delta !== null"><t t-esc="delta(c.new_delta)"/> vs last month</small></div>
+                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_quotes)"><b t-esc="pct(c.win_rate, 1)"/><span>quote win rate</span><small><t t-esc="c.quotes"/> quotations created</small></div>
+                        <div class="o_cc_tile" t-on-click="() => this.selectSection('collections')"><b t-esc="k(d.collections.total)"/><span>receivables</span><small>AED <t t-esc="k(d.collections.total - d.collections.rows[0].amount)"/> overdue</small></div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- ============ 1 · OVERVIEW ============ -->
+                <section class="o_cc_page" t-if="showSection('overview')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="1"/><t t-set="title" t-value="'Sales Overview'"/>
+                        <t t-set="sub" t-value="'Bookings, quotations and new business this month.'"/>
+                    </t>
+                    <div class="o_cc_kpis">
+                        <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span>orders confirmed in <t t-esc="d.month_label"/></span></div>
+                        <div class="o_cc_kpi o_cc_bg_teal" t-on-click="() => this.open(c.drill_quotes)"><b t-esc="c.quotes"/><span>quotations created</span></div>
+                        <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(c.drill_new)"><b t-esc="c.new_clients"/><span>new clients</span></div>
+                        <div class="o_cc_kpi o_cc_bg_navy" t-on-click="() => this.open(c.drill_open)"><b t-esc="c.open_quotes"/><span>open quotations</span><small>AED <t t-esc="k(c.open_value)"/> awaiting decision</small></div>
+                    </div>
+                    <div class="o_cc_kpis o_cc_kpis_outline">
+                        <div class="o_cc_kpi"><b t-esc="aed(c.orders_value)"/><span>confirmed orders value</span></div>
+                        <div class="o_cc_kpi"><b t-esc="aed(c.quotes_value)"/><span>quoted this month</span></div>
+                        <div class="o_cc_kpi"><b t-esc="aed(c.avg_order)"/><span>average order value</span></div>
+                        <div class="o_cc_kpi" t-on-click="() => this.open(c.drill_sales)"><b t-esc="aed(c.total)"/><span>invoiced<t t-if="c.delta !== null"> · <t t-esc="delta(c.delta)"/> vs last month</t></span></div>
+                    </div>
+                    <div class="o_cc_two">
+                        <div>
+                            <h3 class="o_cc_h3">📈 Invoiced sales vs target</h3>
+                            <div class="o_cc_legend"><span class="o_cc_lg_teal">Revenue</span><span class="o_cc_lg_line" t-if="salesChart().hasTarget">Target</span></div>
+                            <t t-set="sc" t-value="salesChart()"/>
+                            <svg class="o_cc_svg" t-att-viewBox="'0 0 ' + sc.W + ' ' + sc.H" preserveAspectRatio="xMidYMid meet">
+                                <t t-foreach="sc.ticks" t-as="t" t-key="t_index">
+                                    <line t-att-x1="sc.L" t-att-x2="sc.right" t-att-y1="t.y" t-att-y2="t.y" class="o_cc_grid"/>
+                                    <text t-att-x="sc.L - 6" t-att-y="t.y + 4" text-anchor="end" class="o_cc_axis" t-esc="t.label"/>
+                                </t>
+                                <t t-foreach="sc.bars" t-as="b" t-key="b_index">
+                                    <rect t-att-x="b.x" t-att-y="b.y" t-att-width="b.w" t-att-height="b.h" class="o_cc_bar_teal"/>
+                                    <text t-if="b.last" t-att-x="b.cx" t-att-y="b.y - 6" text-anchor="middle" class="o_cc_endlabel" t-esc="b.value"/>
+                                    <text t-att-x="b.cx" t-att-y="sc.H - 8" text-anchor="middle" t-att-class="'o_cc_axis o_cc_axis_b' + (b.last ? ' o_cc_strong' : '')" t-esc="b.label"/>
+                                </t>
+                                <polyline t-if="sc.hasTarget" t-att-points="sc.line" class="o_cc_targetline"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="o_cc_h3">📄 Quotations vs confirmed orders</h3>
+                            <div class="o_cc_legend"><span class="o_cc_lg_teal">Quotations created</span><span class="o_cc_lg_amc">Orders confirmed</span></div>
+                            <t t-set="qc" t-value="quoteChart()"/>
+                            <svg class="o_cc_svg" t-att-viewBox="'0 0 ' + qc.W + ' ' + qc.H" preserveAspectRatio="xMidYMid meet">
+                                <t t-foreach="qc.ticks" t-as="t" t-key="t_index">
+                                    <line t-att-x1="qc.L" t-att-x2="qc.right" t-att-y1="t.y" t-att-y2="t.y" class="o_cc_grid"/>
+                                    <text t-att-x="qc.L - 6" t-att-y="t.y + 4" text-anchor="end" class="o_cc_axis" t-esc="t.label"/>
+                                </t>
+                                <t t-foreach="qc.bars" t-as="b" t-key="b_index">
+                                    <rect t-att-x="b.qx" t-att-y="b.qy" t-att-width="qc.bw" t-att-height="b.qh" class="o_cc_bar_teal"/>
+                                    <rect t-att-x="b.ox" t-att-y="b.oy" t-att-width="qc.bw" t-att-height="b.oh" class="o_cc_bar_amc"/>
+                                    <t t-if="b.last">
+                                        <text t-att-x="b.qx + qc.bw / 2" t-att-y="b.qy - 6" text-anchor="middle" class="o_cc_endlabel" t-esc="b.q"/>
+                                        <text t-att-x="b.ox + qc.bw / 2" t-att-y="b.oy - 6" text-anchor="middle" class="o_cc_endlabel" t-esc="b.o"/>
+                                    </t>
+                                    <text t-att-x="b.cx" t-att-y="qc.H - 8" text-anchor="middle" t-att-class="'o_cc_axis o_cc_axis_b' + (b.last ? ' o_cc_strong' : '')" t-esc="b.label"/>
+                                </t>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="o_cc_note o_cc_note_orange" t-if="c.unassigned">
+                        ⚠️ <b>AED <t t-esc="k(c.unassigned)"/> of invoices have no salesperson</b> (or show OdooBot / Administrator), so they count in the total but on nobody's leaderboard. Set the salesperson on the invoices and orders.
+                    </div>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="2"/></t>
+                </section>
+
+                <!-- ============ 2 · LEADERBOARD ============ -->
+                <section class="o_cc_page" t-if="showSection('leaderboard')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="2"/><t t-set="title" t-value="'Sales Leaderboard'"/>
+                        <t t-set="sub" t-value="'Ranked by invoiced sales. Click a row to see the invoices.'"/>
+                    </t>
+                    <table class="o_cc_table o_cc_table_dark" t-if="d.rows.length">
+                        <thead><tr><th>#</th><th>Salesperson</th><th>Sales</th><th>Target</th><th>Achievement</th><th>Orders</th><th>Avg order</th><th>New clients</th><th>Win rate</th><th>Pipeline</th><th>Overdue</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="d.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
+                                <td class="o_cc_rank" t-esc="rank(r_index)"/>
+                                <td><div class="o_cc_person"><span class="o_cc_avatar" t-esc="r.initials"/><div><b t-esc="r.name"/><small t-if="r.team" t-esc="r.team"/></div></div></td>
+                                <td class="o_cc_strong" t-esc="aed(r.sales)"/>
+                                <td t-esc="r.target ? aed(r.target) : '—'"/>
+                                <td class="o_cc_achcell">
+                                    <div class="o_cc_minibar" t-if="r.target"><div t-att-class="achClass(r.achieved)" t-att-style="'width:' + Math.min(100, r.achieved || 0) + '%'"/></div>
+                                    <small t-esc="r.target ? pct(r.achieved, 1) : 'no target'"/>
+                                </td>
+                                <td t-esc="r.orders"/>
+                                <td t-esc="r.orders ? aed(r.avg_order) : '—'"/>
+                                <td t-esc="r.new_clients"/>
+                                <td t-esc="pct(r.win_rate)"/>
+                                <td t-esc="aed(r.pipeline)"/>
+                                <td t-att-class="r.overdue ? 'o_cc_bad o_cc_strong' : ''" t-on-click.stop="() => this.open(r.drill_overdue)" t-esc="aed(r.overdue)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="o_cc_empty" t-else="">No salesperson has sales, orders or quotations this month.</p>
+                    <p class="o_cc_tablenote">Sales = invoices excluding VAT (lab tests and attestation left out). Win rate = quotations created this month that were confirmed, out of those decided. Pipeline = open quotations + open CRM opportunities. Overdue = unpaid past the due date.</p>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="3"/></t>
+                </section>
+
+                <!-- ============ 3 · TARGETS ============ -->
+                <section class="o_cc_page" t-if="showSection('targets')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="3"/><t t-set="title" t-value="'Targets &amp; Achievement'"/>
+                        <t t-set="sub" t-value="'Set in Configuration › Sales Team Targets.'"/>
+                    </t>
+                    <div class="o_cc_hbars" t-if="d.rows.length">
+                        <div class="o_cc_hbar" t-foreach="d.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
+                            <span class="o_cc_hbar_label o_cc_strong" t-esc="r.name"/>
+                            <div class="o_cc_hbar_track">
+                                <div t-att-class="'o_cc_hbar_fill ' + achClass(r.achieved)" t-att-style="'width:' + (r.target ? Math.min(100, r.achieved || 0) * 0.8 : width(r.sales, d.max_bar * 1.25)) + '%'"/>
+                                <span class="o_cc_hbar_val"><b t-esc="r.target ? pct(r.achieved, 1) : 'no target'"/> · AED <t t-esc="k(r.sales)"/><t t-if="r.target"> / AED <t t-esc="k(r.target)"/></t></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="o_cc_legend"><span class="o_cc_lg_green">100%+ on target</span><span class="o_cc_lg_amc">70–99%</span><span class="o_cc_lg_cash">below 70%</span></div>
+                    <div class="o_cc_note o_cc_note_orange" t-if="!c.target">
+                        🎯 <b>No sales targets are set.</b> Add each salesperson's monthly target (AED) under CEO Dashboard › Configuration › Sales Team Targets to see achievement.
+                    </div>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="4"/></t>
+                </section>
+
+                <!-- ============ 4 · QUOTATIONS ============ -->
+                <section class="o_cc_page" t-if="showSection('quotations')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="4"/><t t-set="title" t-value="'Quotation Funnel'"/>
+                        <t t-set="sub" t-value="'Quotations created in ' + d.month_label + ', by current status.'"/>
+                    </t>
+                    <div class="o_cc_hbars">
+                        <div class="o_cc_hbar" t-foreach="d.funnel.rows" t-as="r" t-key="r.key" t-on-click="() => this.open(r.drill)">
+                            <span class="o_cc_hbar_label o_cc_strong" t-esc="r.label"/>
+                            <div class="o_cc_hbar_track">
+                                <div t-att-class="'o_cc_hbar_fill o_cc_funnel_' + r.key" t-att-style="'width:' + width(r.count, d.funnel.max * 1.15) + '%'"><span class="o_cc_inbar" t-esc="r.count"/></div>
+                                <span class="o_cc_hbar_val">AED <t t-esc="k(r.value)"/></span>
+                            </div>
+                        </div>
+                    </div>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="5"/></t>
+                </section>
+
+                <!-- ============ 5 · PIPELINE ============ -->
+                <section class="o_cc_page" t-if="showSection('pipeline')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="5"/><t t-set="title" t-value="'Pipeline'"/>
+                        <t t-set="sub" t-value="'Open CRM opportunities by stage.'"/>
+                    </t>
+                    <div class="o_cc_kpis">
+                        <div class="o_cc_kpi o_cc_bg_navy" t-on-click="() => this.open(d.pipeline.drill)"><b t-esc="d.pipeline.count"/><span>open opportunities</span></div>
+                        <div class="o_cc_kpi o_cc_bg_teal"><b t-esc="aed(d.pipeline.total)"/><span>expected revenue</span></div>
+                        <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(c.drill_open)"><b t-esc="c.open_quotes"/><span>open quotations</span></div>
+                        <div class="o_cc_kpi o_cc_bg_orange"><b t-esc="aed(c.open_value)"/><span>in open quotations</span></div>
+                    </div>
+                    <div class="o_cc_hbars" t-if="d.pipeline.rows.length">
+                        <div class="o_cc_hbar" t-foreach="d.pipeline.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
+                            <span class="o_cc_hbar_label o_cc_strong" t-esc="r.label"/>
+                            <div class="o_cc_hbar_track">
+                                <div class="o_cc_hbar_fill o_cc_fill_navy" t-att-style="'width:' + width(r.count, d.pipeline.max * 1.15) + '%'"><span class="o_cc_inbar" t-esc="r.count"/></div>
+                                <span class="o_cc_hbar_val">AED <t t-esc="k(r.value)"/></span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="o_cc_empty" t-else="">No open opportunities in CRM.</p>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="6"/></t>
+                </section>
+
+                <!-- ============ 6 · TEAMS ============ -->
+                <section class="o_cc_page" t-if="showSection('teams')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="6"/><t t-set="title" t-value="'Teams'"/>
+                        <t t-set="sub" t-value="'Each sales team against the sum of its members’ targets.'"/>
+                    </t>
+                    <table class="o_cc_table">
+                        <thead><tr><th>Team</th><th>Leader</th><th>Members</th><th>Sales</th><th>Target</th><th>Achievement</th><th>Orders</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="d.teams.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
+                                <td class="o_cc_strong" t-esc="r.name"/>
+                                <td t-esc="r.leader or '—'"/>
+                                <td t-esc="r.members"/>
+                                <td class="o_cc_strong" t-esc="aed(r.sales)"/>
+                                <td t-esc="r.target ? aed(r.target) : '—'"/>
+                                <td class="o_cc_achcell">
+                                    <div class="o_cc_minibar" t-if="r.target"><div t-att-class="achClass(r.achieved)" t-att-style="'width:' + Math.min(100, r.achieved || 0) + '%'"/></div>
+                                    <small t-esc="r.target ? pct(r.achieved, 1) : '—'"/>
+                                </td>
+                                <td t-esc="r.orders"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="o_cc_tablenote">A team's sales are its members' invoiced sales; add members under CRM › Configuration › Sales Teams.</p>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="7"/></t>
+                </section>
+
+                <!-- ============ 7 · CUSTOMERS & PRODUCTS ============ -->
+                <section class="o_cc_page" t-if="showSection('customers')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="7"/><t t-set="title" t-value="'Customers &amp; Products'"/>
+                        <t t-set="sub" t-value="'Who bought the most this month, and what.'"/>
+                    </t>
+                    <div class="o_cc_two">
+                        <div>
+                            <h3 class="o_cc_h3">🏢 Top customers</h3>
+                            <table class="o_cc_table">
+                                <thead><tr><th>Customer</th><th>Invoices</th><th>Sales</th><th>Share</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d.customers.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
+                                        <td class="o_cc_strong" t-esc="r.name"/><td t-esc="r.count"/>
+                                        <td t-esc="aed(r.value)"/><td t-esc="pct(r.share, 1)"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="o_cc_tablenote"><t t-esc="d.customers.count"/> customers invoiced this month.</p>
+                        </div>
+                        <div>
+                            <h3 class="o_cc_h3">🧰 Top products &amp; services</h3>
+                            <div class="o_cc_hbars">
+                                <div class="o_cc_hbar" t-foreach="d.products.rows" t-as="r" t-key="r_index" t-on-click="() => this.open(r.drill)">
+                                    <span class="o_cc_hbar_label o_cc_strong" t-esc="r.name"/>
+                                    <div class="o_cc_hbar_track">
+                                        <div class="o_cc_hbar_fill o_cc_fill_teal" t-att-style="'width:' + width(r.value, d.products.max * 1.3) + '%'"/>
+                                        <span class="o_cc_hbar_val">AED <t t-esc="k(r.value)"/> · <t t-esc="pct(r.share)"/></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="8"/></t>
+                </section>
+
+                <!-- ============ 8 · COLLECTIONS ============ -->
+                <section class="o_cc_page" t-if="showSection('collections')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="8"/><t t-set="title" t-value="'Collections'"/>
+                        <t t-set="sub" t-value="'Unpaid customer invoices as of today, by how far past their due date.'"/>
+                    </t>
+                    <div class="o_cc_kpis o_cc_kpis5">
+                        <div t-foreach="d.collections.rows" t-as="r" t-key="r.key" t-att-class="'o_cc_kpi o_cc_coll_' + r.key" t-on-click="() => this.open(r.drill)">
+                            <b t-esc="aed(r.amount)"/><span t-esc="r.label"/><small><t t-esc="r.count"/> invoices</small>
+                        </div>
+                    </div>
+                    <h3 class="o_cc_h3">👤 Overdue by salesperson</h3>
+                    <div class="o_cc_hbars">
+                        <t t-set="omax" t-value="maxOf(d.rows, 'overdue')"/>
+                        <t t-foreach="d.rows" t-as="r" t-key="r.id">
+                            <div class="o_cc_hbar" t-if="r.overdue" t-on-click="() => this.open(r.drill_overdue)">
+                                <span class="o_cc_hbar_label o_cc_strong" t-esc="r.name"/>
+                                <div class="o_cc_hbar_track">
+                                    <div class="o_cc_hbar_fill o_cc_fill_orange" t-att-style="'width:' + width(r.overdue, omax * 1.3) + '%'"/>
+                                    <span class="o_cc_hbar_val">AED <t t-esc="k(r.overdue)"/></span>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="9"/></t>
+                </section>
+
+                <!-- ============ 9 · FOLLOW-UPS ============ -->
+                <section class="o_cc_page" t-if="showSection('followups')">
+                    <t t-call="fm_command_centre.SalesHead">
+                        <t t-set="n" t-value="9"/><t t-set="title" t-value="'Follow-ups'"/>
+                        <t t-set="sub" t-value="'What the team should chase today. Click to open the list.'"/>
+                    </t>
+                    <div class="o_cc_todo">
+                        <div t-foreach="d.followups.items" t-as="i" t-key="i.key"
+                             t-att-class="'o_cc_todo_row' + (i.count ? ' o_cc_todo_hot' : '')" t-on-click="() => this.open(i.drill)">
+                            <span class="o_cc_todo_num" t-esc="i.count"/>
+                            <div class="o_cc_todo_text"><b><t t-esc="i.icon"/> <t t-esc="i.label"/></b><small><t t-esc="i.hint"/><t t-if="i.value"> · AED <t t-esc="k(i.value)"/></t></small></div>
+                            <span class="btn btn-sm btn-dark">Open ›</span>
+                        </div>
+                    </div>
+                    <t t-call="fm_command_centre.SalesFooter"><t t-set="page" t-value="10"/></t>
+                </section>
+            </div>
+        </div>
+    </t>
+</templates>

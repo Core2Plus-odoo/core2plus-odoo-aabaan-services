@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'FM Command Centre',
-    'version': '19.0.3.8.0',
+    'version': '19.0.3.9.0',
     'category': 'Reporting',
     'summary': 'CEO Dashboard — AMC contracts and cash sales side by side, '
                'per branch, live from Odoo',
@@ -33,6 +33,12 @@ plan with visas due, renewals and compliance (vehicles once FM Fleet is
 installed, health and DM cards on the employee), running costs, checks of
 the plan against the sheet's detail tabs, and the plan against the
 expenses booked in Odoo.
+
+A third page, **Sales Team Dashboard** ("One Team, One Target"), ranks
+every salesperson on invoiced sales against a monthly AED target
+(Configuration → Sales Team Targets) and adds quotations, the CRM
+pipeline, teams, top customers and products, collections and the
+follow-ups to chase, filtered by month, team, salesperson and branch.
 
 Revenue stream (AMC / Cash), service and branch are stored on invoices,
 contracts and visits by derivation and stay editable. Targets live on the
