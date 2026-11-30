@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="fm_command_centre.CareDashboard">
+        <div class="o_cc_root o_cc_care">
+            <div t-if="state.error" class="alert alert-danger m-3" t-esc="state.error"/>
+            <t t-if="state.data">
+                <t t-set="d" t-value="state.data"/>
+
+                <!-- ============ HEADER ============ -->
+                <div class="o_cc_care_head" t-att-class="{'o_cc_busy': state.loading}">
+                    <div class="o_cc_care_brand">
+                        <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo_sm"/>
+                    </div>
+                    <div class="o_cc_care_title">
+                        <h1>Customer Care <span>at a glance</span></h1>
+                        <small><t t-esc="d.month_short"/> · <t t-esc="d.branch_label"/> · live from Odoo · <t t-esc="d.time"/></small>
+                    </div>
+                    <t t-if="d.available">
+                        <div class="o_cc_care_mini" t-on-click="() => this.open(d.header.drill_new)"><b t-esc="d.header.new_today"/><span>new today</span></div>
+                        <div class="o_cc_care_mini" t-on-click="() => this.open(d.header.drill_fixed)"><b t-esc="d.header.fixed_today"/><span>fixed today</span></div>
+                        <div class="o_cc_care_mini"><b t-esc="minutes(d.header.reply_today_min)"/><span>reply today</span></div>
+                    </t>
+                    <div class="o_cc_care_filters d-print-none">
+                        <button class="btn o_cc_navbtn" t-on-click="() => this.shiftMonth(-1)" title="Previous month">‹</button>
+                        <span class="o_cc_care_month" t-esc="d.month_short"/>
+                        <button class="btn o_cc_navbtn" t-on-click="() => this.shiftMonth(1)" title="Next month">›</button>
+                        <select class="form-select" t-on-change="(ev) => this.onFilter('branch', ev)">
+                            <option value="" t-att-selected="!state.branch">All branches</option>
+                            <option t-foreach="d.branch_options" t-as="o" t-key="o.id" t-att-value="o.id"
+                                    t-att-selected="state.branch === o.id" t-esc="o.name"/>
+                        </select>
+                        <select class="form-select" t-if="d.team_options.length > 1" t-on-change="(ev) => this.onFilter('team', ev)">
+                            <option value="" t-att-selected="!state.team">All helpdesk teams</option>
+                            <option t-foreach="d.team_options" t-as="o" t-key="o.id" t-att-value="o.id"
+                                    t-att-selected="state.team === o.id" t-esc="o.name"/>
+                        </select>
+                        <button class="btn btn-light" t-on-click="() => this.load()" title="Refresh"><i t-att-class="'fa fa-refresh' + (state.loading ? ' fa-spin' : '')"/></button>
+                        <button class="btn btn-light" t-on-click="print" title="Print / PDF"><i class="fa fa-print"/></button>
+                    </div>
+                    <div t-if="d.available" t-att-class="'o_cc_verdict o_cc_verdict_' + d.verdict.mood">
+                        <span class="o_cc_verdict_icon" t-esc="d.verdict.mood === 'good' ? '✅' : d.verdict.mood === 'quiet' ? 'ℹ️' : '⚠️'"/>
+                        <div><b t-esc="d.verdict.title"/><small t-esc="d.verdict.line"/></div>
+                    </div>
+                </div>
+
+                <div t-if="!d.available" class="o_cc_note o_cc_note_orange m-3">
+                    The Helpdesk app is not installed, so there are no customer requests to show.
+                </div>
+
+                <t t-if="d.available">
+                    <t t-set="c" t-value="d.cards"/>
+                    <t t-set="pills" t-value="cardPills"/>
+
+                    <!-- ============ FIVE QUESTIONS ============ -->
+                    <div class="o_cc_care_cards">
+                        <div t-att-class="'o_cc_care_card ' + cardTone(0)" t-on-click="() => this.open(c.drill_asked)">
+                            <h4>How many customers asked for help?</h4>
+                            <b t-esc="c.asked"/>
+                            <p>requests this month</p>
+                            <span t-att-class="'o_cc_pill ' + pills[0].cls">● <t t-esc="pills[0].text"/></span>
+                        </div>
+                        <div t-att-class="'o_cc_care_card ' + cardTone(1)" t-on-click="() => this.open(c.drill_fixed)">
+                            <h4>How many did we fix?</h4>
+                            <b t-esc="c.fixed"/>
+                            <p t-if="c.fixed_of_10 !== null">fixed: <t t-esc="c.fixed_of_10"/> out of every 10</p>
+                            <p t-else="">fixed this month</p>
+                            <span t-att-class="'o_cc_pill ' + pills[1].cls">● <t t-esc="pills[1].text"/></span>
+                        </div>
+                        <div t-att-class="'o_cc_care_card ' + cardTone(2)" t-on-click="() => this.open(c.drill_waiting)">
+                            <h4>How many are still waiting?</h4>
+                            <b t-esc="c.waiting"/>
+                            <p>customers still waiting for us</p>
+                            <span t-att-class="'o_cc_pill ' + pills[2].cls">● <t t-esc="pills[2].text"/></span>
+                        </div>
+                        <div t-att-class="'o_cc_care_card ' + cardTone(3)" t-on-click="() => this.open(c.drill_ratings)">
+                            <h4>Are customers happy?</h4>
+                            <b t-esc="c.happy_pct === null ? '—' : c.happy_pct + '%'"/>
+                            <p>😊 <t t-esc="c.happy"/> · 😐 <t t-esc="c.okay"/> · 😞 <t t-esc="c.sad"/> unhappy</p>
+                            <span t-att-class="'o_cc_pill ' + pills[3].cls">● <t t-esc="pills[3].text"/></span>
+                        </div>
+                        <div t-att-class="'o_cc_care_card ' + cardTone(4)" t-on-click="() => this.open(c.drill_repeats)">
+                            <h4>Did we fix it the first time?</h4>
+                            <b t-esc="c.first_fix === null ? '—' : c.first_fix + '%'"/>
+                            <p><t t-esc="c.repeat_customers"/> customers had the same problem again</p>
+                            <span t-att-class="'o_cc_pill ' + pills[4].cls">● <t t-esc="pills[4].text"/></span>
+                        </div>
+                    </div>
+
+                    <div class="o_cc_care_grid">
+                        <!-- ============ LEFT ============ -->
+                        <div class="o_cc_care_box">
+                            <h3>Requests vs fixed, last 12 months</h3>
+                            <p class="o_cc_care_sub">When the green bar is as tall as the blue one, we are keeping up.</p>
+                            <div class="o_cc_legend"><span class="o_cc_lg_req">Customer requests</span><span class="o_cc_lg_green">Fixed by us</span></div>
+                            <t t-set="ch" t-value="chart()"/>
+                            <svg class="o_cc_svg" t-att-viewBox="'0 0 ' + ch.W + ' ' + ch.H" preserveAspectRatio="xMidYMid meet">
+                                <t t-foreach="ch.grid" t-as="g" t-key="g_index">
+                                    <line x1="0" t-att-x2="ch.W" t-att-y1="g" t-att-y2="g" class="o_cc_grid"/>
+                                </t>
+                                <line x1="0" t-att-x2="ch.W" t-att-y1="ch.base" t-att-y2="ch.base" class="o_cc_grid"/>
+                                <t t-foreach="ch.bars" t-as="b" t-key="b_index">
+                                    <rect t-att-x="b.ax" t-att-y="b.ay" t-att-width="ch.bw" t-att-height="b.ah" class="o_cc_bar_req"/>
+                                    <rect t-att-x="b.fx" t-att-y="b.fy" t-att-width="ch.bw" t-att-height="b.fh" class="o_cc_bar_green"/>
+                                    <t t-if="b.last">
+                                        <text t-att-x="b.ax + ch.bw / 2" t-att-y="b.ay - 5" text-anchor="middle" class="o_cc_endlabel" t-esc="b.a"/>
+                                        <text t-att-x="b.fx + ch.bw / 2 + 12" t-att-y="b.fy + 12" text-anchor="start" class="o_cc_endlabel" t-esc="b.f"/>
+                                    </t>
+                                    <text t-att-x="b.cx" t-att-y="ch.H - 6" text-anchor="middle" t-att-class="'o_cc_axis' + (b.last ? ' o_cc_axis_b' : '')" t-esc="b.label"/>
+                                </t>
+                            </svg>
+                            <div class="o_cc_care_strip">📌 We received <b t-esc="c.asked"/> and fixed <b t-esc="c.fixed"/>:
+                                <t t-if="c.waiting_change > 0"><b t-esc="c.waiting_change"/> more customers waiting than at the start of the month.</t>
+                                <t t-elif="c.waiting_change &lt; 0"><b t-esc="-c.waiting_change"/> fewer customers waiting than at the start of the month.</t>
+                                <t t-else="">the same number waiting as at the start of the month.</t>
+                            </div>
+                            <h3 class="mt-3">📲 Where requests come from</h3>
+                            <div class="o_cc_srcbar" t-if="d.sources.length">
+                                <div t-foreach="d.sources" t-as="s" t-key="s_index" t-att-class="srcClass(s_index)"
+                                     t-att-style="'flex:' + Math.max(s.count, 0.0001)" t-on-click="() => this.open(s.drill)">
+                                    <t t-esc="s.label"/> <t t-esc="s.share"/>%
+                                </div>
+                            </div>
+                            <p class="o_cc_empty" t-else="">No requests this month.</p>
+                        </div>
+
+                        <!-- ============ MIDDLE ============ -->
+                        <div class="o_cc_care_col">
+                            <div class="o_cc_care_box">
+                                <h3>🚨 Do this today</h3>
+                                <p class="o_cc_care_sub">Red = do first. Click Open to see the tickets.</p>
+                                <div class="o_cc_care_todo">
+                                    <div t-foreach="d.todos" t-as="i" t-key="i.key"
+                                         t-att-class="'o_cc_care_todo_row ' + (i.count ? (i.red ? 'o_cc_red' : 'o_cc_amber') : 'o_cc_clear')">
+                                        <span class="o_cc_care_todo_num" t-esc="i.count"/>
+                                        <div class="o_cc_care_todo_text"><b t-esc="i.label"/>
+                                            <small><t t-esc="i.hint"/><t t-if="i.value"> (AED <t t-esc="k(i.value)"/>)</t></small></div>
+                                        <button class="btn btn-sm btn-dark" t-att-disabled="!i.count" t-on-click="() => this.open(i.drill)">Open ›</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="o_cc_care_box">
+                                <h3>⏱ Are we fast enough?</h3>
+                                <t t-set="sp" t-value="d.speed"/>
+                                <div class="o_cc_care_speed">
+                                    <div><b t-esc="minutes(sp.reply_min)"/><span>to first reply</span></div>
+                                    <div><b t-esc="hours(sp.fix_hours)"/><span>to fully fix</span></div>
+                                </div>
+                                <t t-if="sp.has_sla">
+                                    <div class="o_cc_care_ontime"><b><t t-esc="sp.on_time_pct"/>% fixed on time</b>
+                                        <span t-if="sp.on_time_pct >= sp.goal" class="o_cc_good"> ✔ above our <t t-esc="sp.goal"/>% goal</span>
+                                        <span t-else="" class="o_cc_bad"> ✘ below our <t t-esc="sp.goal"/>% goal</span></div>
+                                    <div class="o_cc_care_track">
+                                        <div t-att-class="sp.on_time_pct >= sp.goal ? 'o_cc_fill_green' : 'o_cc_fill_orange'" t-att-style="'width:' + sp.on_time_pct + '%'"/>
+                                        <i t-att-style="'left:' + sp.goal + '%'"/>
+                                    </div>
+                                    <div class="o_cc_care_scale"><span>0%</span><span>goal <t t-esc="sp.goal"/>%</span></div>
+                                </t>
+                                <p class="o_cc_tablenote" t-else="">On-time % appears once SLA policies are set on the helpdesk team (Helpdesk › Configuration › SLA Policies).</p>
+                                <div class="o_cc_care_strip" t-if="sp.slowest">
+                                    🐢 Slowest branch: <b t-esc="sp.slowest.name"/>, <t t-esc="sp.slowest.hours"/> hrs to fix ·
+                                    🚀 Fastest: <b t-esc="sp.fastest.name"/>, <t t-esc="sp.fastest.hours"/> hrs
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ============ RIGHT ============ -->
+                        <div class="o_cc_care_col">
+                            <div class="o_cc_care_box">
+                                <h3>🏢 Branches</h3>
+                                <table class="o_cc_care_branches">
+                                    <tr t-foreach="d.branches" t-as="b" t-key="b.id" t-on-click="() => this.open(b.drill)">
+                                        <td class="o_cc_strong" t-esc="b.name"/>
+                                        <td class="text-end"><b t-esc="b.fixed"/> <small>fixed</small></td>
+                                        <td class="text-end"><b t-att-class="b.late ? 'o_cc_bad' : ''" t-esc="b.late"/> <small>late</small></td>
+                                        <td class="text-end"><span t-att-class="'o_cc_pill o_cc_pill_' + (b.status === 'ok' ? 'good' : b.status)">● <t t-esc="b.status_label"/></span></td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="o_cc_care_box">
+                                <h3>🏆 Top agents this month</h3>
+                                <div t-foreach="d.agents" t-as="a" t-key="a.id" class="o_cc_care_agent" t-on-click="() => this.open(a.drill)">
+                                    <span class="o_cc_care_medal" t-esc="['🥇', '🥈', '🥉'][a_index] || (a_index + 1)"/>
+                                    <b class="flex-grow-1" t-esc="a.name"/>
+                                    <span><b t-esc="a.fixed"/> <small>fixed</small></span>
+                                    <span class="o_cc_care_star">⭐ <t t-esc="a.stars === null ? '—' : a.stars"/></span>
+                                </div>
+                                <p class="o_cc_empty" t-if="!d.agents.length">No tickets fixed this month yet.</p>
+                                <div class="o_cc_note o_cc_note_orange" t-if="d.overloaded">
+                                    ⚠️ <b t-esc="d.overloaded.name"/> has <t t-esc="d.overloaded.open"/> open tickets (team average <t t-esc="d.overloaded.avg"/>). Share the work.
+                                </div>
+                                <h3 class="mt-3">💬 What customers ask about</h3>
+                                <div t-foreach="d.topics" t-as="tp" t-key="tp_index" class="o_cc_care_topic" t-on-click="() => this.open(tp.drill)">
+                                    <span class="o_cc_strong" t-esc="tp.label"/>
+                                    <div class="o_cc_care_topic_bar"><div t-att-style="'width:' + width(tp.count, d.topic_max) + '%'"/></div>
+                                    <b t-esc="tp.count"/>
+                                </div>
+                                <p class="o_cc_tablenote" t-if="!d.topics.length">Tag tickets (e.g. Service complaint, Change visit date) to see what customers ask about.</p>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </div>
+    </t>
+</templates>
