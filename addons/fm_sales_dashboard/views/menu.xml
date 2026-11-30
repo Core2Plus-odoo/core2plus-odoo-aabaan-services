@@ -17,4 +17,21 @@
               parent="fm_command_centre.menu_command_centre_root"
               action="action_sales_dashboard"
               sequence="4"/>
+    <record id="action_crm_dashboard" model="ir.actions.client">
+        <field name="name">CRM Dashboard</field>
+        <field name="tag">fm_crm_dashboard</field>
+    </record>
+
+    <menuitem id="menu_crm_dashboard"
+              name="CRM Dashboard"
+              parent="crm.crm_menu_root"
+              action="action_crm_dashboard"
+              sequence="2"
+              groups="sales_team.group_sale_manager,fm_command_centre.group_command_centre_viewer"/>
+
+    <menuitem id="menu_crm_dashboard_ceo"
+              name="CRM Dashboard"
+              parent="fm_command_centre.menu_command_centre_root"
+              action="action_crm_dashboard"
+              sequence="6"/>
 </odoo>
