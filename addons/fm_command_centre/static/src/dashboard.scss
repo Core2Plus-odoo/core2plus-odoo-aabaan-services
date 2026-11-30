@@ -126,6 +126,20 @@ $cc-soft: #f4f5f9;
     .o_cc_cover {
         text-align: center;
         .o_cc_logo { height: 100px; width: auto; max-width: 280px; object-fit: contain; margin: 6px auto 16px; display: block; }
+        .o_cc_logo_row {
+            display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 16px;
+            .o_cc_logo { margin: 6px auto 0; }
+        }
+        .o_cc_contracts_total {
+            display: inline-flex; flex-direction: column; align-items: center;
+            min-width: 210px; padding: 10px 18px; border-radius: 12px; cursor: pointer;
+            background: $cc-orange-soft; border: 1.5px solid $cc-orange; color: $cc-navy;
+            line-height: 1.15;
+            .o_cc_ct_label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: $cc-orange; }
+            b { font-size: 30px; font-weight: 800; margin: 2px 0; }
+            .o_cc_ct_value { font-size: 13px; font-weight: 700; }
+            &:hover { box-shadow: 0 4px 14px rgba(236, 106, 30, .25); }
+        }
         .o_cc_pill {
             display: inline-block;
             background: $cc-navy;
@@ -579,6 +593,11 @@ $cc-soft: #f4f5f9;
             align-items: center;
             text-align: left;
             .o_cc_logo { height: 70px; margin: 0 0 10px; }
+            .o_cc_logo_row {
+                flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 10px;
+                .o_cc_logo { margin: 0; }
+            }
+            .o_cc_contracts_total { align-items: flex-start; }
             .o_cc_pill { font-size: 13px; padding: 8px 22px; }
             h1 { font-size: 32px; margin: 12px 0 6px; }
             .o_cc_lead { margin: 0 0 10px; font-size: 14px; }

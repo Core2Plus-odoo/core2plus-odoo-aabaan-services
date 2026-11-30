@@ -568,6 +568,9 @@ class FmCommandCentre(models.AbstractModel):
         ids = lambda items: [c['id'] for c in items]
         return {
             'active': len(act), 'new': len(new), 'renewals': len(ren),
+            # every confirmed contract on record, whatever its dates
+            'total': len(contracts),
+            'total_value': sum(c['amount'] for c in contracts),
             'due60': len(due), 'due60_value': sum(c['amount'] for c in due),
             # contract value (sale order, excl. VAT) behind each count
             'active_value': sum(c['amount'] for c in act),
@@ -576,6 +579,8 @@ class FmCommandCentre(models.AbstractModel):
             'visits_done': totals['visits_done'],
             'visits_planned': totals['visits_planned'],
             'chart': chart, 'rows': rows, 'totals': totals, 'note': note,
+            'drill_total': {'model': 'sale.order', 'domain': [('id', 'in', ids(contracts))],
+                            'name': 'All contracts'},
             'drill_active': {'model': 'sale.order', 'domain': [('id', 'in', ids(act))],
                              'name': 'Active AMC contracts'},
             'drill_new': {'model': 'sale.order', 'domain': [('id', 'in', ids(new))],

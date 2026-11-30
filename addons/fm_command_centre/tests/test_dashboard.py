@@ -126,3 +126,12 @@ class TestCeoDashboard(TransactionCase):
         self.assertEqual([r['id'] for r in mine['scorecard']['rows']], [self.branch.id])
         self.assertAlmostEqual(mine['cover']['total'], 300)
         self.assertFalse(Dash.get_data(month, True, 'full', False, -1)['branch'])
+
+    def test_total_contracts_and_value(self):
+        Dash = self.env['fm.command.centre']
+        amc = Dash.get_data(False, True)['amc']
+        contracts = Dash._contracts()
+        self.assertEqual(amc['total'], len(contracts))
+        self.assertAlmostEqual(amc['total_value'], sum(c['amount'] for c in contracts), places=2)
+        self.assertGreaterEqual(amc['total'], amc['active'])
+        self.assertEqual(amc['drill_total']['domain'], [('id', 'in', [c['id'] for c in contracts])])
