@@ -11,4 +11,10 @@
               action="action_care_dashboard"
               sequence="3"
               groups="helpdesk.group_helpdesk_user,fm_command_centre.group_command_centre_viewer"/>
+    <!-- also in the CEO Dashboard app, next to the CEO and Budget dashboards -->
+    <menuitem id="menu_care_dashboard_ceo"
+              name="Customer Care Dashboard"
+              parent="fm_command_centre.menu_command_centre_root"
+              action="action_care_dashboard"
+              sequence="5"/>
 </odoo>

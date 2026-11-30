@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'FM Customer Care Dashboard',
-    'version': '19.0.1.0.2',
+    'version': '19.0.1.0.3',
     'category': 'Services/Helpdesk',
     'summary': 'Customer Care at a glance: requests, fixes, waiting, ratings '
                'and what to do today, from Helpdesk',
