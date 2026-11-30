@@ -233,7 +233,53 @@ class SaleOrder(models.Model):
         for order in self:
             if order.is_fm_contract and order.auto_schedule:
                 order._generate_schedule(horizon_end=horizon)
+        # A cash job has no contract and no Create Job step, so nothing ever
+        # put it on the Maintenance Calendar. Confirming it makes its job.
+        self.filtered(lambda o: not o.is_fm_contract)._fm_create_cash_job()
         return res
+
+    def _fm_create_cash_job(self):
+        """One job per confirmed cash order, on the agreed date
+        (Delivery Date) or else the order date, at the order's start time,
+        in To Schedule so the dispatcher assigns a technician. Idempotent:
+        an order that already has a job gets no second one."""
+        Task = self.env["project.task"]
+        stage_draft = self.env.ref("fm_fsm.fsm_stage_draft", raise_if_not_found=False)
+        created = Task
+        for order in self:
+            lines = order._fm_product_lines()
+            if not lines or order.fm_task_ids:
+                continue
+            when = order.commitment_date or order.date_order or fields.Datetime.now()
+            day = fields.Datetime.to_datetime(when).date()
+            begin = datetime.combine(day, datetime.min.time()) + timedelta(
+                hours=order.visit_start_time or 9.0)
+            duration = order.visit_duration_hours or 2.0
+            titles = [re.sub(r"^\[[^\]]*\]\s*", "", l.product_id.display_name or l.name or "")
+                      for l in lines]
+            vals = {
+                "name": "%s — %s" % (order.partner_id.display_name, ", ".join(dict.fromkeys(titles))),
+                "project_id": order._fsm_project().id,
+                "company_id": order._fm_company().id,
+                "partner_id": (order.partner_shipping_id or order.partner_id).id,
+                "fm_contract_order_id": order.id,
+                "sale_line_id": lines[:1].id,
+                "fm_wo_type": "reactive",
+                "fm_severity": "p3_medium",
+                "planned_date_begin": begin,
+                "date_deadline": begin + timedelta(hours=duration),
+                "allocated_hours": duration,
+                "description": _("Cash job for %(ref)s") % {"ref": order.name},
+            }
+            if stage_draft:
+                vals["stage_id"] = stage_draft.id
+            task = Task.create(vals)
+            # date_end is dropped by create() on this build; write it after.
+            task.date_end = vals["date_deadline"]
+            order.message_post(body=_("Cash job %s created on the Maintenance Calendar for %s.")
+                               % (task.name, day.strftime("%d %b %Y")))
+            created |= task
+        return created
 
     # ------------------------------------------------------------------
     # Create Job: the contract's jobs, from each service line's frequency
