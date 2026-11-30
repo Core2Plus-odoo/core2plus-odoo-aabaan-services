@@ -354,6 +354,7 @@ class FmSalesDashboard(models.AbstractModel):
             c['drill_orders'] = {'model': 'crm.lead', 'name': 'Won deals', 'domain': self._won_domain(start, end)}
             if not (q_won + q_lost):
                 c['win_rate'] = None
+        out['tag_rows'] = self._tag_rows(ctx)
         out.update(self._pages(ctx, out, rows, sales, prev_sales, targets, team_opts, users,
                                confirmed_dom, quotes_dom, open_dom, due_dom, first, new_ids))
         return out
@@ -722,8 +723,10 @@ class FmSalesDashboard(models.AbstractModel):
             'late': len(late), 'drill_late': drill('Past expected closing', late),
             'drill_won': drill('Won this month', won), 'drill_lost': drill('Lost this month', lost),
             'stages': stages, 'stage_max': max([s['value'] for s in stages] + [1]),
-            'reasons': [{'label': k, 'count': len(v), 'drill': drill('Lost · %s' % k, v)}
+            'reasons': [{'label': k, 'count': len(v), 'value': sum(v.mapped('expected_revenue')),
+                         'drill': drill('Lost · %s' % k, v)}
                         for k, v in sorted(reasons.items(), key=lambda kv: -len(kv[1]))],
+            'lost_value': sum(lost.mapped('expected_revenue')),
             'reason_max': max([len(v) for v in reasons.values()] + [1]),
             'by_user': [{'name': u.name or 'Unassigned', 'value': sum(v.mapped('expected_revenue')),
                          'count': len(v), 'drill': drill('Pipeline — %s' % (u.name or 'Unassigned'), v)}
@@ -952,3 +955,29 @@ class FmSalesDashboard(models.AbstractModel):
         new_ids = [p for p, d in first.items() if start <= d.date() < end]
         prev_new = sum(1 for d in first.values() if prev_start <= d.date() < start)
         return new_ids, prev_new
+
+    def _tag_rows(self, ctx):
+        """Won deals by CRM tag. The team puts the salesperson's name on each
+        deal as a tag (the deals themselves are on Administrator), so this is
+        the client's "top performers". A deal with two tags counts for both."""
+        Lead = self.env['crm.lead']
+        dom = self._won_domain(ctx['start'], ctx['end'])
+        rows = defaultdict(lambda: {'count': 0, 'value': 0.0, 'ids': []})
+        names = {}
+        for lead in Lead.search(dom):
+            tags = lead.tag_ids or [False]
+            for tag in tags:
+                key = tag.id if tag else 0
+                names[key] = tag.name if tag else 'No tag'
+                rows[key]['count'] += 1
+                rows[key]['value'] += lead.expected_revenue
+                rows[key]['ids'].append(lead.id)
+        out = []
+        for key, r in rows.items():
+            name = names[key]
+            out.append({'id': key, 'name': name, 'count': r['count'], 'value': r['value'],
+                        'initials': ''.join(w[0] for w in name.split()[:2]).upper(),
+                        'drill': {'model': 'crm.lead', 'name': 'Won · %s' % name,
+                                  'domain': [('id', 'in', r['ids'])]}})
+        out.sort(key=lambda r: (r['id'] == 0, -r['value'], -r['count']))
+        return out

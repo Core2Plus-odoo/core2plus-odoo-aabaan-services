@@ -237,7 +237,22 @@
                             </div>
                         </div>
                         <div class="o_cc_panel">
-                            <h3 class="o_cc_h3">🏆 Top performers</h3>
+                            <h3 class="o_cc_h3">🏆 Top performers
+                                <span class="o_cc_seg d-print-none" t-if="d.basis === 'crm'">
+                                    <button t-att-class="state.perf === 'tag' ? 'active' : ''" t-on-click="() => this.state.perf = 'tag'">By CRM tag</button>
+                                    <button t-att-class="state.perf === 'user' ? 'active' : ''" t-on-click="() => this.state.perf = 'user'">By salesperson</button>
+                                </span>
+                            </h3>
+                            <t t-if="d.basis === 'crm' and state.perf === 'tag'">
+                                <div t-foreach="d.tag_rows.slice(0, 8)" t-as="r" t-key="r.id" class="o_cc_performer" t-on-click="() => this.open(r.drill)">
+                                    <span class="o_cc_rank" t-esc="r_index + 1"/>
+                                    <span class="o_cc_avatar o_cc_avatar_navy" t-esc="r.initials"/>
+                                    <div class="flex-grow-1"><b t-esc="r.name"/><small><t t-esc="r.count"/> deals won</small></div>
+                                    <div class="text-end"><b t-esc="aed(r.value)"/></div>
+                                </div>
+                                <p class="o_cc_empty" t-if="!d.tag_rows.length">No won deals.</p>
+                            </t>
+                            <t t-else="">
                             <div t-foreach="d.rows.slice(0, 5)" t-as="r" t-key="r.id" class="o_cc_performer" t-on-click="() => this.open(r.drill)">
                                 <span class="o_cc_rank" t-esc="r_index + 1"/>
                                 <span class="o_cc_avatar o_cc_avatar_navy" t-esc="r.initials"/>
@@ -245,6 +260,7 @@
                                 <div class="text-end"><b t-esc="aed(r.sales)"/><small t-att-class="r.achieved !== null and r.achieved &lt; 70 ? 'o_cc_bad' : ''" t-esc="r.target ? pct(r.achieved, 1) : 'no target'"/></div>
                             </div>
                             <p class="o_cc_empty" t-if="!d.rows.length">No sales this month.</p>
+                            </t>
                         </div>
                     </div>
                     <div class="o_cc_note o_cc_note_orange" t-if="c.unassigned">
@@ -492,10 +508,10 @@
                             <div class="o_cc_legend mt-2"><span class="o_cc_lg_amc">Expected revenue</span><span class="o_cc_lg_navy">Weighted (stripe)</span></div>
                         </div>
                         <div class="o_cc_panel">
-                            <h3 class="o_cc_h3">❌ Lost reasons this month</h3>
+                            <h3 class="o_cc_h3">❌ Lost reasons<t t-if="!d.all_time"> this month</t> <small class="text-muted">· AED <t t-esc="k(pp.lost_value)"/></small></h3>
                             <div class="o_cc_hbar" t-foreach="pp.reasons" t-as="r" t-key="r_index" t-on-click="() => this.openDrill(r.drill)">
                                 <span class="o_cc_hbar_label o_cc_strong" t-esc="r.label"/>
-                                <div class="o_cc_hbar_track"><div class="o_cc_hbar_fill o_cc_fill_orange" t-att-style="'width:' + width(r.count, pp.reason_max) * 0.8 + '%'"/><span class="o_cc_hbar_val"><b t-esc="r.count"/></span></div>
+                                <div class="o_cc_hbar_track"><div class="o_cc_hbar_fill o_cc_fill_orange" t-att-style="'width:' + width(r.count, pp.reason_max) * 0.6 + '%'"/><span class="o_cc_hbar_val"><b>AED <t t-esc="k(r.value)"/></b><small><t t-esc="r.count"/> deals</small></span></div>
                             </div>
                             <p class="o_cc_empty" t-if="!pp.reasons.length">Nothing lost this month.</p>
                         </div>

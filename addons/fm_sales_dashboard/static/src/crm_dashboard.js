@@ -15,7 +15,7 @@ export class FmCrmDashboard extends Component {
         this.action = useService("action");
         this.state = useState({
             data: null, error: null, loading: false,
-            period: "all", month: false, team: false, user: false, source: false, medium: false,
+            period: "all", month: false, team: false, user: false, source: false, medium: false, tag: false,
         });
         onWillStart(() => this.load());
     }
@@ -26,7 +26,7 @@ export class FmCrmDashboard extends Component {
         try {
             const s = this.state;
             const data = await this.orm.call("fm.crm.dashboard", "get_data", [
-                s.period, s.month, s.team || false, s.user || false, s.source || false, s.medium || false,
+                s.period, s.month, s.team || false, s.user || false, s.source || false, s.medium || false, s.tag || false,
             ]);
             this.state.data = data;
             if (!this.state.month) this.state.month = data.month;
@@ -57,7 +57,7 @@ export class FmCrmDashboard extends Component {
     }
 
     reset() {
-        Object.assign(this.state, { period: "all", team: false, user: false, source: false, medium: false });
+        Object.assign(this.state, { period: "all", team: false, user: false, source: false, medium: false, tag: false });
         this.load();
     }
 

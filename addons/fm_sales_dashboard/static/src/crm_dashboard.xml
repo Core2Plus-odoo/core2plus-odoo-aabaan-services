@@ -62,6 +62,10 @@
                         <option value="" t-att-selected="!state.medium">All channels</option>
                         <option t-foreach="state.data.medium_options" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="state.medium === o.id"><t t-esc="o.name"/> (<t t-esc="o.count"/>)</option>
                     </select>
+                    <select class="form-select o_cc_service" t-on-change="(ev) => this.onFilter('tag', ev)">
+                        <option value="" t-att-selected="!state.tag">All tags</option>
+                        <option t-foreach="state.data.tag_options" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="state.tag === o.id"><t t-esc="o.name"/> (<t t-esc="o.count"/>)</option>
+                    </select>
                     <button t-if="state.data.filtered" class="btn btn-light" t-on-click="reset">✕ Clear filters</button>
                 </t>
                 <div class="o_cc_tools">
@@ -169,6 +173,11 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="o_cc_panel">
+                        <h3 class="o_cc_h3">🏷️ By CRM tag <small class="text-muted">— the salesperson tag on each deal; a deal with two tags counts for both</small></h3>
+                        <t t-call="fm_sales_dashboard.CrmBreakdown"><t t-set="rows" t-value="d.by_tag"/><t t-set="title" t-value="'Tag'"/></t>
                     </div>
 
                     <div class="o_cc_split2">

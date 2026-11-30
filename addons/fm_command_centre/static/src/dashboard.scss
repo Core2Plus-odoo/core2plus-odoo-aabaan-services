@@ -1158,3 +1158,9 @@ $cc-grps: ($cc-navy, $cc-blue, $cc-orange, $cc-teal, $cc-green, $cc-amber-bg, #8
     .o_crm_acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; .o_cc_alert { margin: 0; } }
     @media (max-width: 991px) { .o_crm_kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 }
+
+.o_cc_root.o_cc_sales .o_cc_seg {
+    float: right; display: inline-flex; border: 1px solid $cc-line; border-radius: 8px; overflow: hidden;
+    button { border: 0; background: #fff; font-size: 11px; font-weight: 700; color: $cc-muted; padding: 3px 9px; }
+    button.active { background: $cc-navy; color: #fff; }
+}

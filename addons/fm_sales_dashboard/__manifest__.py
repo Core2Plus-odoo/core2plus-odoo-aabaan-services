@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'FM Sales Team Dashboard',
-    'version': '19.0.1.3.0',
+    'version': '19.0.1.4.0',
     'category': 'Sales',
     'summary': 'Sales Team Dashboard: salespeople against target, quotations, '
                'pipeline, teams, customers, collections and follow-ups',

@@ -16,7 +16,7 @@ export class FmSalesDashboard extends Component {
         this.action = useService("action");
         this.state = useState({
             data: null, error: null, loading: false,
-            month: "all", includeDraft: true, team: false, user: false, branch: false, basis: "crm",
+            month: "all", includeDraft: true, team: false, user: false, branch: false, basis: "crm", perf: "tag",
             section: "overview",
         });
         onWillStart(() => this.load());
