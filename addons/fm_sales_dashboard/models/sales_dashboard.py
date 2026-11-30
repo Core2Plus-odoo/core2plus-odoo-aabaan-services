@@ -139,8 +139,9 @@ class FmSalesDashboard(models.AbstractModel):
         start, end, prev_start = ctx['start'], ctx['end'], ctx['prev_start']
         Sale = self.env['sale.order']
         Move = self.env['account.move']
-        # the letterhead: the first selected company that has a logo
-        company = next((c for c in self.env.companies if c.logo), self.env.company)
+        # the letterhead: the main (oldest) selected company — a new company
+        # such as Aabaan Real Estate carries Odoo's "Your logo" placeholder
+        company = self.env.companies.sorted('id')[:1] or self.env.company
 
         sales = self._sales_by_user(ctx, start, end)
         prev_sales = self._sales_by_user(ctx, prev_start, start)
