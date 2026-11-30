@@ -6,8 +6,8 @@ reference. It reads the native **Helpdesk** app: a customer request is a
 ``helpdesk.ticket``; "fixed" is a ticket closed in a folded stage that is not
 a cancellation; happiness is the Helpdesk rating the customer gave.
 
-Helpdesk is not a dependency of this module: the provider looks the model up
-at runtime and reports ``available: False`` when it is not installed.
+Read as superuser after the access check on the menu (Helpdesk users), so
+an agent sees the whole team's figures and the AMC renewals behind them.
 
 Branch of a ticket (tickets have no branch field): the branch of its sales
 order, else of its Field Service visit, else of the customer's contract or
@@ -21,7 +21,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 
-from .classification import _branch_by_emirate, guess_emirate
+from odoo.addons.fm_command_centre.models.classification import _branch_by_emirate, guess_emirate
 
 GOAL_ON_TIME = 90.0
 GOAL_FIRST_FIX = 97.0
@@ -32,8 +32,8 @@ def _dt(value):
     return fields.Datetime.to_string(datetime.combine(value, time.min))
 
 
-class FmCcCareDashboard(models.AbstractModel):
-    _name = 'fm.cc.care.dashboard'
+class FmCareDashboard(models.AbstractModel):
+    _name = 'fm.care.dashboard'
     _description = 'Customer Care Dashboard data provider'
 
     @api.model
@@ -50,9 +50,10 @@ class FmCcCareDashboard(models.AbstractModel):
 
     @api.model
     def get_data(self, month=False, team=False, branch=False):
+        self = self.sudo()
         cc = self.env['fm.command.centre']
         start, end, as_of = cc._month_bounds(month)
-        company = self.env.company
+        company = self.env.companies.sorted('id')[:1] or self.env.company
         branch_opts = [{'id': b['id'], 'name': b['name']} for b in cc._branches()]
         branch = branch if branch in [b['id'] for b in branch_opts] else False
         base = {
