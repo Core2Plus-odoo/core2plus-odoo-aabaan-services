@@ -83,6 +83,8 @@ class FmCrmDashboard(models.AbstractModel):
             dom.append(('user_id', '=', c['cd_user'] if c['cd_user'] > 0 else False))
         if c.get('cd_source'):
             dom.append(('source_id', '=', c['cd_source'] if c['cd_source'] > 0 else False))
+        if c.get('cd_tag'):
+            dom.append(('tag_ids', '=', c['cd_tag'] if c['cd_tag'] > 0 else False))
         if c.get('cd_medium'):
             dom.append(('medium_id', '=', c['cd_medium'] if c['cd_medium'] > 0 else False))
         return dom
@@ -113,12 +115,12 @@ class FmCrmDashboard(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def get_data(self, period='all', month=False, team=False, user=False, source=False, medium=False):
+    def get_data(self, period='all', month=False, team=False, user=False, source=False, medium=False, tag=False):
         self = self.sudo()
         period = period if period in dict(PERIODS) else 'all'
         start, end = self._bounds(period, month)
         me = self.with_context(active_test=False, cd_team=team or False, cd_user=user or False,
-                               cd_source=source or False, cd_medium=medium or False)
+                               cd_source=source or False, cd_medium=medium or False, cd_tag=tag or False)
         return me._get_data(period, start, end, month)
 
     def _get_data(self, period, start, end, month):
@@ -309,6 +311,8 @@ class FmCrmDashboard(models.AbstractModel):
                    for s, n in Lead._read_group(base_all, ['source_id'], ['__count'])]
         mediums = [{'id': s.id or -1, 'name': s.name or 'Not set', 'count': n}
                    for s, n in Lead._read_group(base_all, ['medium_id'], ['__count'])]
+        tags = [{'id': t.id or -1, 'name': t.name or 'No tag', 'count': n}
+                for t, n in Lead._read_group(base_all, ['tag_ids'], ['__count'])]
         teams = [{'id': t.id, 'name': t.name, 'count': n}
                  for t, n in Lead._read_group(base_all + [('team_id', '!=', False)], ['team_id'], ['__count'])]
 
@@ -320,11 +324,12 @@ class FmCrmDashboard(models.AbstractModel):
             'generated': fields.Datetime.context_timestamp(self, now).strftime('%d %b %Y, %H:%M'),
             'period': period, 'period_label': label, 'month': month or today.strftime('%Y-%m'),
             'filtered': bool(start or any(self.env.context.get(k) for k in
-                                          ('cd_team', 'cd_user', 'cd_source', 'cd_medium'))),
+                                          ('cd_team', 'cd_user', 'cd_source', 'cd_medium', 'cd_tag'))),
             'periods': [{'key': k, 'label': v} for k, v in PERIODS],
             'team_options': teams, 'user_options': sorted(users, key=lambda u: -u['count']),
             'source_options': sorted(sources, key=lambda u: -u['count']),
             'medium_options': sorted(mediums, key=lambda u: -u['count']),
+            'tag_options': sorted(tags, key=lambda u: -u['count']),
             'kpi': {
                 'all': n_all, 'all_value': v_all,
                 'open': n_open, 'open_value': v_open, 'weighted': weighted,
@@ -346,6 +351,7 @@ class FmCrmDashboard(models.AbstractModel):
             'by_user': by_user,
             'by_source': breakdown('source_id', 'Not set'),
             'by_team': breakdown('team_id', 'No team'),
+            'by_tag': breakdown('tag_ids', 'No tag'),
             'by_medium': breakdown('medium_id', 'Not set'),
             'forecast': forecast, 'forecast_max': max([f['value'] for f in forecast] + [1]),
             'health': health, 'ages': ages, 'age_max': max([a['count'] for a in ages] + [1]),
