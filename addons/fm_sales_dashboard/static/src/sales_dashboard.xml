@@ -332,7 +332,8 @@
                                     <text x="90" y="96" text-anchor="middle" class="o_cc_axis">of target</text>
                                 </svg>
                                 <div>
-                                    <p><i class="o_cc_dot o_cc_dot_navy"/> Where we should be today: <b>AED <t t-esc="k(tp.pace)"/></b></p>
+                                    <p t-if="tp.target"><i class="o_cc_dot o_cc_dot_navy"/> Where we should be today: <b>AED <t t-esc="k(tp.pace)"/></b></p>
+                                    <p t-else="" class="o_cc_tablenote">Set monthly targets to see where the team should be today.</p>
                                     <p><i class="o_cc_dot o_cc_dot_blue"/> Where we are: <b>AED <t t-esc="k(tp.achieved_value)"/></b></p>
                                     <p t-if="tp.behind" class="o_cc_bad o_cc_strong">Behind pace by AED <t t-esc="k(tp.behind)"/></p>
                                     <p t-elif="tp.target" class="o_cc_good o_cc_strong">Ahead of pace by AED <t t-esc="k(tp.ahead)"/></p>
@@ -342,7 +343,8 @@
                         <div class="o_cc_panel">
                             <h3 class="o_cc_h3">📅 Achievement, last 12 months</h3>
                             <div class="o_cc_legend"><span class="o_cc_lg_teal">100%+</span><span class="o_cc_lg_amc">70–99%</span><span class="o_cc_lg_cash">below 70%</span></div>
-                            <div class="o_cc_achmonths">
+                            <p class="o_cc_empty" t-if="!tp.target">Achievement by month appears once targets are set.</p>
+                            <div class="o_cc_achmonths" t-else="">
                                 <div t-foreach="tp.months" t-as="m" t-key="m_index">
                                     <small t-esc="pct(m.pct)"/>
                                     <div class="o_cc_achcol"><div t-att-class="tone(m.pct)" t-att-style="'height:' + Math.min(100, (m.pct || 0) / 1.2) + '%'"/><i/></div>
@@ -356,14 +358,14 @@
                         <div t-foreach="d.rows" t-as="r" t-key="r.id" class="o_cc_trow" t-on-click="() => this.open(r.drill)">
                             <div class="o_cc_person"><span class="o_cc_avatar o_cc_avatar_navy" t-esc="r.initials"/><div><b t-esc="r.name"/><small t-esc="r.team"/></div></div>
                             <div class="o_cc_ttrack">
-                                <small>AED <t t-esc="k(r.sales)"/> / AED <t t-esc="r.target ? k(r.target) : '—'"/></small>
-                                <div class="o_cc_ttrack_bar"><div t-att-class="tone(r.achieved)" t-att-style="'width:' + Math.min(100, r.achieved || 0) + '%'"/><i t-if="r.target" t-att-style="'left:' + paceTick(r) + '%'"/></div>
+                                <small>AED <t t-esc="k(r.sales)"/><t t-if="r.target"> / AED <t t-esc="k(r.target)"/></t><t t-else=""> · no target set</t></small>
+                                <div class="o_cc_ttrack_bar"><div t-att-class="tone(r.achieved)" t-att-style="'width:' + (r.target ? Math.min(100, r.achieved || 0) : width(r.sales, d.max_bar)) + '%'"/><i t-if="r.target" t-att-style="'left:' + paceTick(r) + '%'"/></div>
                             </div>
                             <b t-att-class="r.achieved !== null and r.achieved &lt; 70 ? 'o_cc_bad' : ''" t-esc="r.target ? pct(r.achieved, 1) : '—'"/>
                             <div><small>Orders</small><b t-esc="r.orders"/></div>
                             <div><small>New clients</small><b t-esc="r.new_clients"/></div>
                             <div><small>Projected</small><b>AED <t t-esc="k(r.projected)"/></b></div>
-                            <div><small>Need / day</small><b t-att-class="r.need_day ? 'o_cc_bad' : ''">AED <t t-esc="k(r.need_day)"/></b></div>
+                            <div><small>Need / day</small><b t-att-class="r.need_day ? 'o_cc_bad' : ''" t-esc="r.target ? 'AED ' + k(r.need_day) : '—'"/></div>
                         </div>
                         <div class="o_cc_legend mt-2"><span class="o_cc_lg_teal">100%+ on target</span><span class="o_cc_lg_amc">70–99%</span><span class="o_cc_lg_cash">below 70%</span><span class="o_cc_lg_tick">today's pace</span></div>
                     </div>
@@ -373,7 +375,7 @@
                             <span class="o_cc_hbar_label o_cc_strong" t-esc="t.name"/>
                             <div class="o_cc_hbar_track">
                                 <div t-att-class="'o_cc_hbar_fill ' + tone(t.achieved)" t-att-style="'width:' + width(t.sales, tp.team_max) * 0.75 + '%'"/>
-                                <span class="o_cc_hbar_val"><b>AED <t t-esc="k(t.sales)"/></b> / <t t-esc="t.target ? k(t.target) : '—'"/> · <t t-esc="pct(t.achieved)"/></span>
+                                <span class="o_cc_hbar_val"><b>AED <t t-esc="k(t.sales)"/></b><t t-if="t.target"> / <t t-esc="k(t.target)"/> · <t t-esc="pct(t.achieved)"/></t><t t-else=""> · no target</t></span>
                             </div>
                         </div>
                     </div>
@@ -442,7 +444,7 @@
                             <thead><tr><th>Quote</th><th>Customer</th><th>Salesperson</th><th>Status</th><th>Age</th><th>Valid until</th><th class="text-end">Value</th></tr></thead>
                             <tbody>
                                 <tr t-foreach="q.biggest" t-as="o" t-key="o.id" t-on-click="() => this.open(o.drill)">
-                                    <td class="o_cc_strong" t-esc="o.name"/><td t-esc="o.customer"/><td t-esc="o.user"/>
+                                    <td class="o_cc_strong o_cc_clip" t-att-title="o.name" t-esc="o.name"/><td class="o_cc_clip" t-att-title="o.customer" t-esc="o.customer"/><td t-esc="o.user"/>
                                     <td><span class="o_cc_tag" t-esc="o.state_label"/></td>
                                     <td><t t-esc="o.age"/> d</td>
                                     <td t-att-class="o.expired ? 'o_cc_bad' : ''"><t t-esc="o.valid or '—'"/><t t-if="o.expired"> · expired</t></td>
@@ -489,7 +491,7 @@
                             <p class="o_cc_empty" t-if="!pp.reasons.length">Nothing lost this month.</p>
                         </div>
                     </div>
-                    <div class="o_cc_split2">
+                    <div class="o_cc_split2 o_cc_split_rank">
                         <div class="o_cc_panel">
                             <h3 class="o_cc_h3">👤 Pipeline by salesperson</h3>
                             <div class="o_cc_hbar" t-foreach="pp.by_user" t-as="r" t-key="r_index" t-on-click="() => this.openDrill(r.drill)">
@@ -503,7 +505,7 @@
                                 <thead><tr><th>Opportunity</th><th>Customer</th><th>Salesperson</th><th>Stage</th><th>Probability</th><th>Expected close</th><th class="text-end">Expected</th></tr></thead>
                                 <tbody>
                                     <tr t-foreach="pp.biggest" t-as="o" t-key="o_index" t-on-click="() => this.open(o.drill)">
-                                        <td class="o_cc_strong" t-esc="o.name"/><td t-esc="o.customer"/><td t-esc="o.user"/>
+                                        <td class="o_cc_strong o_cc_clip" t-att-title="o.name" t-esc="o.name"/><td class="o_cc_clip" t-att-title="o.customer" t-esc="o.customer"/><td t-esc="o.user"/>
                                         <td><span class="o_cc_tag" t-esc="o.stage"/></td><td><t t-esc="o.probability"/>%</td>
                                         <td t-att-class="o.late ? 'o_cc_bad' : ''" t-esc="o.close or '—'"/>
                                         <td class="text-end o_cc_strong" t-esc="aed(o.value)"/>
@@ -583,7 +585,7 @@
                                 <tbody>
                                     <tr t-foreach="d.customers.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
                                         <td t-esc="r_index + 1"/>
-                                        <td class="o_cc_strong"><t t-esc="r.name"/> <span t-if="r.new" class="o_cc_tag o_cc_tag_new">NEW</span></td>
+                                        <td class="o_cc_strong o_cc_clip" t-att-title="r.name"><t t-esc="r.name"/> <span t-if="r.new" class="o_cc_tag o_cc_tag_new">NEW</span></td>
                                         <td t-esc="r.count"/>
                                         <td class="o_cc_achcell"><div class="o_cc_minibar"><div class="o_cc_fill_navy" t-att-style="'width:' + width(r.share, d.customers.rows[0].share) + '%'"/></div><small t-esc="pct(r.share, 1)"/></td>
                                         <td class="text-end o_cc_strong" t-esc="aed(r.value)"/>
@@ -597,7 +599,7 @@
                                 <thead><tr><th>#</th><th>Service / product</th><th>Category</th><th>Qty</th><th class="text-end">Sales</th></tr></thead>
                                 <tbody>
                                     <tr t-foreach="d.products.rows" t-as="r" t-key="r_index" t-on-click="() => this.open(r.drill)">
-                                        <td t-esc="r_index + 1"/><td class="o_cc_strong" t-esc="r.name"/>
+                                        <td t-esc="r_index + 1"/><td class="o_cc_strong o_cc_clip" t-att-title="r.name" t-esc="r.name"/>
                                         <td><small t-esc="r.category"/></td><td t-esc="num(r.qty)"/>
                                         <td class="text-end o_cc_strong" t-esc="aed(r.value)"/>
                                     </tr>
@@ -677,7 +679,7 @@
                             <thead><tr><th>Invoice</th><th>Customer</th><th>Salesperson</th><th>Due date</th><th>Days late</th><th class="text-end">Amount due</th></tr></thead>
                             <tbody>
                                 <tr t-foreach="cl.oldest" t-as="o" t-key="o_index" t-on-click="() => this.open(o.drill)">
-                                    <td class="o_cc_strong" t-esc="o.name"/><td t-esc="o.customer"/><td t-esc="o.user"/><td t-esc="o.due"/>
+                                    <td class="o_cc_strong o_cc_clip" t-att-title="o.name" t-esc="o.name"/><td class="o_cc_clip" t-att-title="o.customer" t-esc="o.customer"/><td t-esc="o.user"/><td t-esc="o.due"/>
                                     <td><span t-att-class="'o_cc_tag ' + (o.days > 90 ? 'o_cc_tag_bad' : 'o_cc_tag_warn')"><t t-esc="o.days"/> d</span></td>
                                     <td class="text-end o_cc_strong" t-esc="aed(o.value)"/>
                                 </tr>
@@ -733,7 +735,7 @@
                                 <thead><tr><th>Record</th><th>What</th><th>Type</th><th>Assigned</th><th>Due</th><th class="text-end">Late</th></tr></thead>
                                 <tbody>
                                     <tr t-foreach="fu.most_overdue" t-as="a" t-key="a_index" t-on-click="() => this.open(a.drill)">
-                                        <td class="o_cc_strong" t-esc="a.record"/><td t-esc="a.what"/><td><span class="o_cc_tag" t-esc="a.type"/></td>
+                                        <td class="o_cc_strong o_cc_clip" t-att-title="a.record" t-esc="a.record"/><td class="o_cc_clip" t-att-title="a.what" t-esc="a.what"/><td><span class="o_cc_tag" t-esc="a.type"/></td>
                                         <td t-esc="a.user"/><td t-esc="a.due"/>
                                         <td class="text-end"><span class="o_cc_tag o_cc_tag_warn"><t t-esc="a.late"/> d late</span></td>
                                     </tr>
@@ -747,7 +749,7 @@
                                 <thead><tr><th>Record</th><th>What</th><th>Type</th><th>Assigned</th></tr></thead>
                                 <tbody>
                                     <tr t-foreach="fu.due_today" t-as="a" t-key="a_index" t-on-click="() => this.open(a.drill)">
-                                        <td class="o_cc_strong" t-esc="a.record"/><td t-esc="a.what"/><td><span class="o_cc_tag" t-esc="a.type"/></td><td t-esc="a.user"/>
+                                        <td class="o_cc_strong o_cc_clip" t-att-title="a.record" t-esc="a.record"/><td class="o_cc_clip" t-att-title="a.what" t-esc="a.what"/><td><span class="o_cc_tag" t-esc="a.type"/></td><td t-esc="a.user"/>
                                     </tr>
                                 </tbody>
                             </table>

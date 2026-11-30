@@ -72,7 +72,7 @@ class FmSalesDashboard(models.AbstractModel):
             dom.append(('fm_cc_branch_id', '=', branch))
         return dom
 
-    def _lead_domain(self):
+    def _lead_domain(self, open_only=True):
         team, user = self._who()
         dom = [('type', '=', 'opportunity'), ('active', '=', True),
                ('company_id', 'in', self.env.companies.ids + [False])]
@@ -82,6 +82,10 @@ class FmSalesDashboard(models.AbstractModel):
             dom.append(('user_id', '=', user))
         if 're_is_real_estate' in self.env['crm.team']._fields:
             dom.append(('team_id.re_is_real_estate', '=', False))
+        if open_only:
+            # open = not won, and not parked in a stage called "Lost" (this
+            # database keeps lost deals in a Lost stage instead of archiving)
+            dom += [('stage_id.is_won', '=', False), ('stage_id.name', 'not ilike', 'lost')]
         return dom
 
     @api.model
@@ -135,7 +139,8 @@ class FmSalesDashboard(models.AbstractModel):
         start, end, prev_start = ctx['start'], ctx['end'], ctx['prev_start']
         Sale = self.env['sale.order']
         Move = self.env['account.move']
-        company = self.env.company
+        # the letterhead: the first selected company that has a logo
+        company = next((c for c in self.env.companies if c.logo), self.env.company)
 
         sales = self._sales_by_user(ctx, start, end)
         prev_sales = self._sales_by_user(ctx, prev_start, start)
@@ -601,10 +606,15 @@ class FmSalesDashboard(models.AbstractModel):
         today = fields.Date.context_today(self)
         dom = self._lead_domain()
         opened = Lead.search(dom)
-        base = [d for d in dom if d != ('active', '=', True)]
+        base = [d for d in self._lead_domain(open_only=False) if d != ('active', '=', True)]
         in_month = [('date_closed', '>=', _dt(start)), ('date_closed', '<', _dt(end))]
-        won = Lead.search(base + in_month + [('active', '=', True), ('stage_id.is_won', '=', True)])
-        lost = Lead.search(base + in_month + [('active', '=', False), ('probability', '=', 0)])
+        moved = [('date_last_stage_update', '>=', _dt(start)), ('date_last_stage_update', '<', _dt(end))]
+        won = Lead.search(base + [('active', '=', True), ('stage_id.is_won', '=', True),
+                                  '|', in_month[0], moved[0]]).filtered(
+            lambda l: (l.date_closed or l.date_last_stage_update)
+            and start <= (l.date_closed or l.date_last_stage_update).date() < end)
+        lost = Lead.search(base + in_month + [('active', '=', False), ('probability', '=', 0)]) | Lead.search(
+            base + moved + [('active', '=', True), ('stage_id.name', 'ilike', 'lost')])
         new_leads = Lead.search_count([d for d in base if d[0] != 'type'] + [
             ('create_date', '>=', _dt(start)), ('create_date', '<', _dt(end))])
         late = opened.filtered(lambda l: l.date_deadline and l.date_deadline < today)

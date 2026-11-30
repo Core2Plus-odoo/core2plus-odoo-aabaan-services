@@ -53,7 +53,7 @@ class FmCareDashboard(models.AbstractModel):
         self = self.sudo()
         cc = self.env['fm.command.centre']
         start, end, as_of = cc._month_bounds(month)
-        company = self.env.company
+        company = next((c for c in self.env.companies if c.logo), self.env.company)
         branch_opts = [{'id': b['id'], 'name': b['name']} for b in cc._branches()]
         branch = branch if branch in [b['id'] for b in branch_opts] else False
         base = {

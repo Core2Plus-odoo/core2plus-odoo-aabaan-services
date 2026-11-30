@@ -1099,3 +1099,17 @@ $cc-grps: ($cc-navy, $cc-blue, $cc-orange, $cc-teal, $cc-green, $cc-amber-bg, #8
     .o_cc_root.o_cc_sales .o_cc_pages { grid-template-columns: minmax(0, 1fr) !important; max-width: 1500px; margin: 0 auto; }
     .o_cc_root.o_cc_sales .o_cc_split2.o_cc_split_rank { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
 }
+
+// refinements: long names, chart heights, person cells
+.o_cc_root.o_cc_sales {
+    .o_cc_clip { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_cc_table_tight td.o_cc_clip { font-size: 12.5px; }
+    .o_cc_panel .o_cc_svg { max-height: 300px; }
+    .o_cc_person { min-width: 0; > div { min-width: 0; } b, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+    .o_cc_trow > .o_cc_person b { max-width: 130px; display: block; }
+    .o_cc_performer > div:first-of-type { min-width: 0; b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+    .o_cc_pod b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_cc_hbar .o_cc_hbar_label b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+    .o_cc_teamcards { grid-template-columns: repeat(auto-fill, minmax(260px, 320px)); }
+    .o_cc_hero_chip b { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+}
