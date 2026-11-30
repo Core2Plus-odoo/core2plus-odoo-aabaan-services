@@ -266,7 +266,7 @@
                             <div class="o_cc_pod_place" t-esc="p.place"/>
                         </div>
                     </div>
-                    <div class="o_cc_split2">
+                    <div class="o_cc_split2 o_cc_split_rank">
                         <div class="o_cc_panel">
                             <h3 class="o_cc_h3">📊 Sales by salesperson</h3>
                             <div class="o_cc_hbar" t-foreach="d.rows" t-as="r" t-key="r.id" t-on-click="() => this.open(r.drill)">
