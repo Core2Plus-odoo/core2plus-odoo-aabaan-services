@@ -146,7 +146,8 @@ class FmSalesDashboard(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def get_data(self, month=False, include_draft=True, team=False, user=False, branch=False, basis='crm'):
+    def get_data(self, month=False, include_draft=True, team=False, user=False, branch=False, basis='crm',
+                 people='tag'):
         self = self.sudo()  # sales managers read invoices, payments and activities they may not own
         cc = self.env['fm.command.centre']
         all_time = month == 'all'
@@ -165,7 +166,9 @@ class FmSalesDashboard(models.AbstractModel):
         branch_opts = [{'id': b['id'], 'name': b['name']} for b in cc._branches()]
         branch = branch if branch in [b['id'] for b in branch_opts] else False
         basis = basis if basis in ('crm', 'invoice') else 'crm'
-        me = self.with_context(sd_team=team, sd_user=user or False, fm_cc_branch=branch, sd_basis=basis)
+        people = 'tag' if (basis == 'crm' and people != 'user') else 'user'
+        me = self.with_context(sd_team=team, sd_user=user or False, fm_cc_branch=branch, sd_basis=basis,
+                               sd_people=people)
         ctx = {'start': start, 'end': end, 'as_of': as_of, 'prev_start': prev_start, 'all_time': all_time,
                'states': states, 'include_draft': bool(include_draft)}
         return me._get_data(ctx, team_opts, branch_opts, team, user, branch)
@@ -277,7 +280,11 @@ class FmSalesDashboard(models.AbstractModel):
             # targets are monthly: they mean nothing against all-time sales
             for r in rows:
                 r['target'], r['achieved'] = 0.0, None
-        rows.sort(key=lambda r: (-r['sales'], r['name']))
+        ctx['user_rows'] = sorted(rows, key=lambda r: (-r['sales'], r['name']))
+        if self._crm() and self.env.context.get('sd_people') == 'tag':
+            # the team names the salesperson in a CRM tag on each deal
+            rows = self._tag_people(ctx)
+        rows.sort(key=lambda r: (r['id'] == 0, -r['sales'], r['name']))
         unassigned = sales.get(False, 0.0)
 
         total = sum(sales.values()) if not (team or user) else sum(r['sales'] for r in rows)
@@ -304,6 +311,7 @@ class FmSalesDashboard(models.AbstractModel):
         out = {
             'company': company.name, 'company_id': company.id,
             'basis': 'crm' if self._crm() else 'invoice',
+            'people': self.env.context.get('sd_people', 'user'),
             'tagline': company.fm_cc_tagline or '',
             'all_time': ctx.get('all_time', False),
             'month': 'all' if ctx.get('all_time') else start.strftime('%Y-%m'),
@@ -549,9 +557,9 @@ class FmSalesDashboard(models.AbstractModel):
             'targets_page': self._targets_page(ctx, rows, out, day_n, days),
             'quotes_page': self._quotes_page(ctx, confirmed_dom, quotes_dom, open_dom, users),
             'pipe_page': self._pipe_page(ctx),
-            'team_cards': self._team_cards(ctx, rows, team_opts, sales, prev_sales, targets),
+            'team_cards': self._team_cards(ctx, ctx.get('user_rows', rows), team_opts, sales, prev_sales, targets),
             'cust_page': self._cust_page(ctx, out, new_ids),
-            'coll_page': self._coll_page(ctx, rows, due_dom),
+            'coll_page': self._coll_page(ctx, ctx.get('user_rows', rows), due_dom),
             'fu_page': self._fu_page(ctx, open_dom, users),
         }
 
@@ -580,7 +588,7 @@ class FmSalesDashboard(models.AbstractModel):
 
     def _leaders(self, rows):
         def best(key, label, fmt):
-            cand = [r for r in rows if r.get(key) not in (None, 0)]
+            cand = [r for r in rows if r.get(key) not in (None, 0) and r.get('id') != 0]
             if not cand:
                 return {'label': label, 'name': '—', 'value': ''}
             r = max(cand, key=lambda x: x[key])
@@ -983,3 +991,57 @@ class FmSalesDashboard(models.AbstractModel):
                                   'domain': [('id', 'in', r['ids'])]}})
         out.sort(key=lambda r: (r['id'] == 0, -r['value'], -r['count']))
         return out
+
+    def _tag_people(self, ctx):
+        """Leaderboard rows by CRM tag, in the same shape as the salesperson
+        rows. The deals sit on Administrator; the person is the tag. A deal
+        with two tags counts for both; deals with no tag show as "No tag"."""
+        Lead = self.env['crm.lead']
+        start, end = ctx['start'], ctx['end']
+        won_dom = self._won_domain(start, end)
+        prev = self._won_domain(ctx['prev_start'], start) if not ctx.get('all_time') else None
+        lost_dom = self._lost_domain(start, end)
+        open_dom = self._lead_domain()
+
+        def by_tag(recs, value=True):
+            out = defaultdict(lambda: [0, 0.0, []])
+            for l in recs:
+                for t in (l.tag_ids or [False]):
+                    k = t.id if t else 0
+                    out[k][0] += 1
+                    out[k][1] += l.expected_revenue if value else 0.0
+                    out[k][2].append(l.id)
+            return out
+        won = by_tag(Lead.search(won_dom))
+        prev_won = by_tag(Lead.search(prev)) if prev else {}
+        lost = by_tag(Lead.with_context(active_test=False).search(lost_dom), value=False)
+        opened = by_tag(Lead.search(open_dom))
+        new_ids = set(self._crm_new_clients(start, end, ctx['prev_start'])[0])
+        new_by = defaultdict(set)
+        for l in Lead.search(won_dom + [('partner_id', '!=', False)]):
+            p = l.partner_id.commercial_partner_id.id
+            if p in new_ids:
+                for t in (l.tag_ids or [False]):
+                    new_by[t.id if t else 0].add(p)
+        keys = set(won) | set(opened) | set(lost)
+        names = {t.id: t.name for t in self.env['crm.tag'].browse([k for k in keys if k])}
+        rows = []
+        for k in keys:
+            name = names.get(k, 'No tag')
+            n, v, ids = won.get(k, [0, 0.0, []])
+            l = lost.get(k, [0, 0.0, []])[0]
+            drill = {'model': 'crm.lead', 'name': 'Won · %s' % name, 'domain': [('id', 'in', ids)]}
+            rows.append({
+                'id': k, 'name': name, 'team': 'CRM tag' if k else '',
+                'initials': ''.join(w[0] for w in name.split()[:2]).upper(),
+                'sales': v, 'prev': prev_won.get(k, [0, 0.0])[1] if prev_won else 0.0,
+                'target': 0.0, 'achieved': None,
+                'orders': n, 'orders_value': v, 'avg_order': v / n if n else 0.0,
+                'new_clients': len(new_by.get(k, ())), 'quotes': 0,
+                'win_rate': self._pct(n, n + l, 0) if (n + l) else None,
+                'pipeline': opened.get(k, [0, 0.0])[1], 'overdue': 0.0,
+                'drill': drill, 'drill_orders': drill,
+                'drill_overdue': {'model': 'crm.lead', 'name': 'Open · %s' % name,
+                                  'domain': [('id', 'in', opened.get(k, [0, 0.0, []])[2])]},
+            })
+        return rows

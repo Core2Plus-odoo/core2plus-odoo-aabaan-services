@@ -69,6 +69,10 @@
                     <option value="crm" t-att-selected="state.basis === 'crm'">Sales from CRM (won deals)</option>
                     <option value="invoice" t-att-selected="state.basis === 'invoice'">Sales from invoices</option>
                 </select>
+                <select class="form-select o_cc_service" t-if="state.basis === 'crm'" t-on-change="onPeople" title="Who a deal belongs to">
+                    <option value="tag" t-att-selected="state.people === 'tag'">People = CRM tag</option>
+                    <option value="user" t-att-selected="state.people === 'user'">People = Odoo salesperson</option>
+                </select>
                 <label class="o_cc_switch" t-if="state.basis === 'invoice'">
                     <input type="checkbox" t-att-checked="state.includeDraft" t-on-change="toggleDraft"/>
                     <span>Include draft invoices</span>
@@ -238,12 +242,12 @@
                         </div>
                         <div class="o_cc_panel">
                             <h3 class="o_cc_h3">🏆 Top performers
-                                <span class="o_cc_seg d-print-none" t-if="d.basis === 'crm'">
+                                <span class="o_cc_seg d-print-none" t-if="false">
                                     <button t-att-class="state.perf === 'tag' ? 'active' : ''" t-on-click="() => this.state.perf = 'tag'">By CRM tag</button>
                                     <button t-att-class="state.perf === 'user' ? 'active' : ''" t-on-click="() => this.state.perf = 'user'">By salesperson</button>
                                 </span>
                             </h3>
-                            <t t-if="d.basis === 'crm' and state.perf === 'tag'">
+                            <t t-if="false">
                                 <div t-foreach="d.tag_rows.slice(0, 8)" t-as="r" t-key="r.id" class="o_cc_performer" t-on-click="() => this.open(r.drill)">
                                     <span class="o_cc_rank" t-esc="r_index + 1"/>
                                     <span class="o_cc_avatar o_cc_avatar_navy" t-esc="r.initials"/>
@@ -274,7 +278,7 @@
                     <t t-call="fm_sales_dashboard.SalesHero"><t t-set="h" t-value="hero('leaderboard')"/></t>
                     <t t-call="fm_sales_dashboard.SalesHead">
                         <t t-set="n" t-value="2"/><t t-set="title" t-value="'Sales Leaderboard'"/>
-                        <t t-set="sub" t-value="'Ranked by invoiced sales. Click a row or card to see the invoices.'"/>
+                        <t t-set="sub" t-value="d.basis === 'crm' ? 'Ranked by won deals in CRM' + (d.people === 'tag' ? ', by the salesperson tag on each deal' : '') + '. Click a row or card to see the deals.' : 'Ranked by invoiced sales. Click a row or card to see the invoices.'"/>
                     </t>
                     <div class="o_cc_podium" t-if="d.rows.length">
                         <div t-foreach="podium()" t-as="p" t-key="p.id" t-att-class="'o_cc_pod o_cc_pod_' + p.place" t-on-click="() => this.open(p.drill)">
