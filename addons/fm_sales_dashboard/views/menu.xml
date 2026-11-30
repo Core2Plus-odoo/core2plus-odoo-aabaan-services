@@ -11,4 +11,10 @@
               action="action_sales_dashboard"
               sequence="5"
               groups="sales_team.group_sale_manager,fm_command_centre.group_command_centre_viewer"/>
+    <!-- also in the CEO Dashboard app, next to the CEO and Budget dashboards -->
+    <menuitem id="menu_sales_dashboard_ceo"
+              name="Sales Team Dashboard"
+              parent="fm_command_centre.menu_command_centre_root"
+              action="action_sales_dashboard"
+              sequence="4"/>
 </odoo>
