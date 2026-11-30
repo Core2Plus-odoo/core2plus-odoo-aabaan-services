@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'FM Sales Team Dashboard',
-    'version': '19.0.1.0.4',
+    'version': '19.0.1.1.0',
     'category': 'Sales',
     'summary': 'Sales Team Dashboard: salespeople against target, quotations, '
                'pipeline, teams, customers, collections and follow-ups',
@@ -23,8 +23,11 @@ Dashboard, for sales managers:
 8. Collections — receivables by age, salesperson and customer.
 9. Follow-ups — planned activities on quotes, deals and customers.
 
-Sales are invoiced revenue excluding VAT, less recharged fees, by the
-CEO Dashboard's own rules (``fm_command_centre``). Targets are set under
+Sales are read from CRM by default: the expected revenue of opportunities
+moved to a won stage in the month, credited to the opportunity's
+salesperson. A toolbar switch reads invoices instead (revenue excluding
+VAT, less recharged fees, by the CEO Dashboard's own rules). Collections
+and receivables are always invoices. Targets are set under
 CEO Dashboard → Configuration → Sales Team Targets.
 """,
     'author': 'C2P Consultants FZC LLC',

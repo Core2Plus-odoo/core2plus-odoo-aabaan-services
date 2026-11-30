@@ -64,7 +64,11 @@
                     <input type="month" class="form-control" t-att-value="state.month or ''" t-on-change="onMonth"/>
                     <button class="btn btn-light" t-on-click="() => this.shiftMonth(1)" title="Next month">›</button>
                 </div>
-                <label class="o_cc_switch">
+                <select class="form-select o_cc_service" t-on-change="onBasis" title="Where sales figures come from">
+                    <option value="crm" t-att-selected="state.basis === 'crm'">Sales from CRM (won deals)</option>
+                    <option value="invoice" t-att-selected="state.basis === 'invoice'">Sales from invoices</option>
+                </select>
+                <label class="o_cc_switch" t-if="state.basis === 'invoice'">
                     <input type="checkbox" t-att-checked="state.includeDraft" t-on-change="toggleDraft"/>
                     <span>Include draft invoices</span>
                 </label>
@@ -132,7 +136,7 @@
                     <div class="o_cc_hero" t-on-click="() => this.open(c.drill_sales)">
                         <div class="o_cc_hero_top">
                             <div>
-                                <div class="o_cc_hero_label">TOTAL SALES</div>
+                                <div class="o_cc_hero_label" t-esc="L.total"/>
                                 <div class="o_cc_hero_value">AED <t t-esc="k(c.total)"/></div>
                             </div>
                             <div class="text-end">
@@ -147,9 +151,9 @@
                         </div>
                     </div>
                     <div class="o_cc_tiles4">
-                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span>orders confirmed</span><small>AED <t t-esc="k(c.orders_value)"/> booked</small></div>
+                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span t-esc="L.orders"/><small>AED <t t-esc="k(c.orders_value)"/> <t t-esc="L.booked"/></small></div>
                         <div class="o_cc_tile" t-on-click="() => this.open(c.drill_new)"><b t-esc="c.new_clients"/><span>new clients</span><small t-if="c.new_delta !== null"><t t-esc="delta(c.new_delta)"/> vs last month</small></div>
-                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_quotes)"><b t-esc="pct(c.win_rate, 1)"/><span>quote win rate</span><small><t t-esc="c.quotes"/> quotations created</small></div>
+                        <div class="o_cc_tile" t-on-click="() => this.open(c.drill_quotes)"><b t-esc="pct(c.win_rate, 1)"/><span t-esc="L.win"/><small><t t-esc="c.quotes"/> quotations created</small></div>
                         <div class="o_cc_tile" t-on-click="() => this.selectSection('collections')"><b t-esc="k(d.collections.total)"/><span>receivables</span><small>AED <t t-esc="k(d.collections.total - d.collections.rows[0].amount)"/> overdue</small></div>
                     </div>
                   </div>
@@ -162,20 +166,20 @@
                         <t t-set="sub" t-value="'Bookings, quotations and new business this month.'"/>
                     </t>
                     <div class="o_cc_kpis">
-                        <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span>orders confirmed in <t t-esc="d.month_label"/></span></div>
+                        <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span><t t-esc="L.ordersIn"/> <t t-esc="d.month_label"/></span></div>
                         <div class="o_cc_kpi o_cc_bg_teal" t-on-click="() => this.open(c.drill_quotes)"><b t-esc="c.quotes"/><span>quotations created</span></div>
                         <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(c.drill_new)"><b t-esc="c.new_clients"/><span>new clients</span></div>
                         <div class="o_cc_kpi o_cc_bg_navy" t-on-click="() => this.open(c.drill_open)"><b t-esc="c.open_quotes"/><span>open quotations</span><small>AED <t t-esc="k(c.open_value)"/> awaiting decision</small></div>
                     </div>
                     <div class="o_cc_kpis o_cc_kpis_outline">
-                        <div class="o_cc_kpi"><b t-esc="aed(c.orders_value)"/><span>confirmed orders value</span></div>
+                        <div class="o_cc_kpi"><b t-esc="aed(c.orders_value)"/><span><t t-esc="L.orders"/> · value</span></div>
                         <div class="o_cc_kpi"><b t-esc="aed(c.quotes_value)"/><span>quoted this month</span></div>
                         <div class="o_cc_kpi"><b t-esc="aed(c.avg_order)"/><span>average order value</span></div>
-                        <div class="o_cc_kpi" t-on-click="() => this.open(c.drill_sales)"><b t-esc="aed(c.total)"/><span>invoiced<t t-if="c.delta !== null"> · <t t-esc="delta(c.delta)"/> vs last month</t></span></div>
+                        <div class="o_cc_kpi" t-on-click="() => this.open(c.drill_sales)"><b t-esc="aed(c.total)"/><span><t t-esc="L.invoiced"/><t t-if="c.delta !== null"> · <t t-esc="delta(c.delta)"/> vs last month</t></span></div>
                     </div>
                     <div class="o_cc_two">
                         <div>
-                            <h3 class="o_cc_h3">📈 Invoiced sales vs target</h3>
+                            <h3 class="o_cc_h3">📈 <t t-esc="L.chart"/></h3>
                             <div class="o_cc_legend"><span class="o_cc_lg_teal">Revenue</span><span class="o_cc_lg_line" t-if="salesChart().hasTarget">Target</span></div>
                             <t t-set="sc" t-value="salesChart()"/>
                             <svg class="o_cc_svg" t-att-viewBox="'0 0 ' + sc.W + ' ' + sc.H" preserveAspectRatio="xMidYMid meet">
@@ -304,6 +308,7 @@
                                 </tbody>
                             </table>
                             <p class="o_cc_empty" t-else="">No salesperson has sales, orders or quotations this month.</p>
+                            <p class="o_cc_tablenote" t-esc="L.note"/>
                         </div>
                     </div>
                     <t t-call="fm_sales_dashboard.SalesFooter"><t t-set="page" t-value="3"/></t>
