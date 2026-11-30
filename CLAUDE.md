@@ -574,6 +574,16 @@ is migrated by `fm_wo_migration` / `fm_aabaan_migration`.
   one creates a `res.partner.bank` against `company.partner_id`, and a
   template that wants to print them reads `company.bank_ids` — the two
   look unrelated and are the same rows.
+- **`noupdate="1"` does not mean "load once".** A noupdate record is not
+  *overwritten* on upgrade, but one whose xmlid is gone (the user deleted
+  it, or the row was edited into another's unique key) is *created again*
+  — on every upgrade of the module **or of anything it depends on**. The
+  client edited the seeded budget (moved an Ajman line to Dubai), and the
+  next `fm_fsm` upgrade re-created the Ajman line straight into
+  `fm_cc_budget_line_unique`: failed registry load, red production build.
+  Seed data the client will edit (budgets, targets) belongs in a one-off
+  load, not the manifest. Dropping the file from the manifest is safe:
+  `_process_end` only deletes records whose xmlid is `noupdate IS NOT TRUE`.
 - **NEVER mix a plain Python class into a model's bases** —
   `class SaleOrder(SomePlainClass, models.Model)` — even though it looks like
   the tidy way to share a method across two models. A plain class carries an

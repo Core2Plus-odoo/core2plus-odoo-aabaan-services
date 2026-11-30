@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'FM Command Centre',
-    'version': '19.0.3.7.1',
+    'version': '19.0.3.8.0',
     'category': 'Reporting',
     'summary': 'CEO Dashboard — AMC contracts and cash sales side by side, '
                'per branch, live from Odoo',
@@ -56,7 +56,6 @@ under Command Centre → Configuration. The page prints to PDF.
         'views/menu.xml',
         'views/hr_employee_views.xml',
         'data/budget_categories.xml',
-        'data/budget_2026_27.xml',
     ],
     'assets': {
         'web.assets_backend': [
