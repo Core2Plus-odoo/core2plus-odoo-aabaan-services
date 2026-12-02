@@ -129,7 +129,7 @@
                     <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo"/>
                     <div class="o_cc_pill">SALES TEAM DASHBOARD</div>
                     <h1>One Team, <span>One Target</span></h1>
-                    <p class="o_cc_lead"><t t-esc="d.basis === 'crm' ? 'Won deals from CRM' : 'Invoiced sales'"/>, targets, quotations, pipeline and collections for every salesperson and team, in one view.</p>
+                    <p class="o_cc_lead"><t t-esc="d.basis === 'crm' ? 'Won deals from CRM' : 'Invoiced sales'"/>, targets, quotations and pipeline for every salesperson and team, in one view.</p>
                     <div class="o_cc_chips">
                         <span>📅 <t t-esc="d.month_label"/></span>
                         <span>👥 <t t-esc="d.people"/> salespeople</span>
@@ -159,7 +159,7 @@
                         <div class="o_cc_tile" t-on-click="() => this.open(c.drill_orders)"><b t-esc="c.orders"/><span t-esc="L.orders"/><small>AED <t t-esc="k(c.orders_value)"/> <t t-esc="L.booked"/></small></div>
                         <div class="o_cc_tile" t-on-click="() => this.open(c.drill_new)"><b t-esc="c.new_clients"/><span>new clients</span><small t-if="c.new_delta !== null"><t t-esc="delta(c.new_delta)"/> vs last month</small></div>
                         <div class="o_cc_tile" t-on-click="() => this.open(c.drill_quotes)"><b t-esc="pct(c.win_rate, 1)"/><span t-esc="L.win"/><small><t t-esc="c.quotes"/> quotations created</small></div>
-                        <div class="o_cc_tile" t-on-click="() => this.selectSection('collections')"><b t-esc="k(d.collections.total)"/><span>receivables</span><small>AED <t t-esc="k(d.collections.total - d.collections.rows[0].amount)"/> overdue</small></div>
+                        <div class="o_cc_tile" t-on-click="() => this.open(d.collections.drill)"><b t-esc="k(d.collections.total)"/><span>receivables</span><small>AED <t t-esc="k(d.collections.total - d.collections.rows[0].amount)"/> overdue</small></div>
                     </div>
                   </div>
                 </section>
@@ -659,71 +659,12 @@
                     <t t-call="fm_sales_dashboard.SalesFooter"><t t-set="page" t-value="8"/></t>
                 </section>
 
-                <!-- ============ 8 · COLLECTIONS ============ -->
-                <section class="o_cc_page" t-if="showSection('collections')">
-                    <t t-set="cl" t-value="d.coll_page"/>
-                    <t t-call="fm_sales_dashboard.SalesHero"><t t-set="h" t-value="hero('collections')"/></t>
-                    <t t-call="fm_sales_dashboard.SalesHead">
-                        <t t-set="n" t-value="8"/><t t-set="title" t-value="'Collections'"/>
-                        <t t-set="sub" t-value="'Unpaid customer invoices as of today, by age.'"/>
-                    </t>
-                    <div class="o_cc_kpis o_cc_kpis5">
-                        <div t-foreach="d.collections.rows" t-as="r" t-key="r.key" t-att-class="'o_cc_kpi o_cc_coll_' + r.key" t-on-click="() => this.open(r.drill)">
-                            <b t-esc="aed(r.amount)"/><span t-esc="r.label"/><small><t t-esc="r.count"/> invoices</small>
-                        </div>
-                    </div>
-                    <div class="o_cc_stackbar" t-if="d.collections.total">
-                        <div t-foreach="d.collections.rows" t-as="r" t-key="r.key" t-att-class="'o_cc_coll_' + r.key" t-att-style="'flex:' + Math.max(r.amount, 0.0001)">
-                            <t t-if="r.amount / d.collections.total >= 0.06" t-esc="Math.round(100 * r.amount / d.collections.total) + '%'"/>
-                        </div>
-                    </div>
-                    <div class="o_cc_split2">
-                        <div class="o_cc_panel">
-                            <h3 class="o_cc_h3">👤 Overdue by salesperson</h3>
-                            <table class="o_cc_table o_cc_table_dark o_cc_table_tight">
-                                <thead><tr><th>Salesperson</th><th>Receivable</th><th>Overdue</th><th>Invoices</th><th>% overdue</th></tr></thead>
-                                <tbody>
-                                    <tr t-foreach="cl.by_user" t-as="r" t-key="r_index" t-on-click="() => this.open(r.drill)">
-                                        <td><div class="o_cc_person"><span class="o_cc_avatar o_cc_avatar_navy" t-esc="r.initials"/><b t-esc="r.name"/></div></td>
-                                        <td t-esc="aed(r.receivable)"/>
-                                        <td t-att-class="r.overdue ? 'o_cc_bad o_cc_strong' : 'o_cc_strong'" t-esc="aed(r.overdue)"/>
-                                        <td t-esc="r.count"/>
-                                        <td class="o_cc_achcell"><div class="o_cc_minibar"><div class="o_cc_fill_navy" t-att-style="'width:' + (r.pct || 0) + '%'"/></div><small t-esc="pct(r.pct)"/></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="o_cc_panel">
-                            <h3 class="o_cc_h3">🏢 Customers owing the most (overdue)</h3>
-                            <div class="o_cc_hbar" t-foreach="cl.owing" t-as="r" t-key="r_index" t-on-click="() => this.open(r.drill)">
-                                <span class="o_cc_hbar_label o_cc_strong" t-esc="r.name"/>
-                                <div class="o_cc_hbar_track"><div class="o_cc_hbar_fill o_cc_fill_orange" t-att-style="'width:' + width(r.value, cl.owing_max) * 0.7 + '%'"/><span class="o_cc_hbar_val"><b>AED <t t-esc="k(r.value)"/></b> · <t t-esc="r.days"/> d</span></div>
-                            </div>
-                            <p class="o_cc_empty" t-if="!cl.owing.length">Nothing overdue.</p>
-                        </div>
-                    </div>
-                    <div class="o_cc_panel">
-                        <h3 class="o_cc_h3">⏰ Oldest overdue invoices</h3>
-                        <table class="o_cc_table o_cc_table_dark o_cc_table_tight">
-                            <thead><tr><th>Invoice</th><th>Customer</th><th>Salesperson</th><th>Due date</th><th>Days late</th><th class="text-end">Amount due</th></tr></thead>
-                            <tbody>
-                                <tr t-foreach="cl.oldest" t-as="o" t-key="o_index" t-on-click="() => this.open(o.drill)">
-                                    <td class="o_cc_strong o_cc_clip" t-att-title="o.name" t-esc="o.name"/><td class="o_cc_clip" t-att-title="o.customer" t-esc="o.customer"/><td t-esc="o.user"/><td t-esc="o.due"/>
-                                    <td><span t-att-class="'o_cc_tag ' + (o.days > 90 ? 'o_cc_tag_bad' : 'o_cc_tag_warn')"><t t-esc="o.days"/> d</span></td>
-                                    <td class="text-end o_cc_strong" t-esc="aed(o.value)"/>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <t t-call="fm_sales_dashboard.SalesFooter"><t t-set="page" t-value="9"/></t>
-                </section>
-
-                <!-- ============ 9 · FOLLOW-UPS ============ -->
+                <!-- ============ 8 · FOLLOW-UPS ============ -->
                 <section class="o_cc_page" t-if="showSection('followups')">
                     <t t-set="fu" t-value="d.fu_page"/>
                     <t t-call="fm_sales_dashboard.SalesHero"><t t-set="h" t-value="hero('followups')"/></t>
                     <t t-call="fm_sales_dashboard.SalesHead">
-                        <t t-set="n" t-value="9"/><t t-set="title" t-value="'Follow-ups'"/>
+                        <t t-set="n" t-value="8"/><t t-set="title" t-value="'Follow-ups'"/>
                         <t t-set="sub" t-value="'Click a row to open the record.'"/>
                     </t>
                     <div class="o_cc_split2 o_cc_split_wide">
@@ -785,7 +726,7 @@
                             <p class="o_cc_empty" t-if="!fu.due_today.length">Nothing due today.</p>
                         </div>
                     </div>
-                    <t t-call="fm_sales_dashboard.SalesFooter"><t t-set="page" t-value="10"/></t>
+                    <t t-call="fm_sales_dashboard.SalesFooter"><t t-set="page" t-value="9"/></t>
                 </section>
             </div>
         </div>

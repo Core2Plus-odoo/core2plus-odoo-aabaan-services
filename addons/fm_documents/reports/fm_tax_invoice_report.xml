@@ -16,6 +16,22 @@
          accountant printing an invoice is the whole point. Odoo cannot bind
          a report to a subset of a model, so _fm_tax_invoice_guard() is what
          stops a vendor bill printing under a "Tax Invoice" heading. -->
+    <!-- The client's invoice design (reference PDF, 1 Dec 2026): a letterhead
+         band edge to edge, so the page has no side margin and the content
+         pads itself by 9 mm. The band and the footer repeat on every page. -->
+    <record id="paperformat_fm_tax_invoice" model="report.paperformat">
+        <field name="name">FM Tax Invoice</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">57</field>
+        <field name="margin_bottom">24</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">57</field>
+        <field name="dpi">90</field>
+    </record>
+
     <record id="action_report_fm_tax_invoice" model="ir.actions.report">
         <field name="name">Tax Invoice</field>
         <field name="model">account.move</field>
@@ -25,234 +41,234 @@
         <field name="print_report_name">'Tax Invoice - %s' % (object.name or '')</field>
         <field name="binding_model_id" ref="account.model_account_move"/>
         <field name="binding_type">report</field>
-        <field name="paperformat_id" ref="base.paperformat_euro"/>
+        <field name="paperformat_id" ref="paperformat_fm_tax_invoice"/>
     </record>
+    <function model="ir.actions.report" name="_fm_tax_invoice_own_design"/>
 
-    <!-- Every mandatory field of Federal Decree-Law No. 8 of 2017 and
-         Cabinet Decision 52: the words "Tax Invoice", supplier name /
-         address / TRN / trade licence, recipient name / address / TRN when
-         registered, a sequential number, the invoice date, the date of
-         supply where it differs, per-line description, quantity, unit
-         price, discount and VAT rate, the gross and VAT amounts, and the
-         total payable. -->
+    <!-- Laid out after the client's reference invoice (INV/2029/00005,
+         1 Dec 2026): letterhead band with the logo, the issuer and the title,
+         the customer, a date box, the lines with a coloured header and the
+         amount column shaded, totals with the grand total in the band colour,
+         payment communication and QR on the left, the amount in words and
+         the signatory on the right, the e-mail and page number below.
+         Issuer = the invoice's branch (client, 27 Nov 2026); dates as
+         15/08/2029 (client, 1 Dec 2026). Inline styles only: wkhtmltopdf. -->
     <template id="report_fm_tax_invoice_document">
         <t t-set="_guard" t-value="o._fm_tax_invoice_guard()"/>
         <t t-set="company" t-value="o.company_id.sudo()"/>
-        <t t-set="has_discount" t-value="any(l.discount for l in o.invoice_line_ids if not l.display_type)"/>
-        <t t-set="tax_lines" t-value="o._fm_tax_breakdown()"/>
-        <t t-set="contract" t-value="o._fm_source_contract()"/>
-        <t t-set="cols" t-value="7 if has_discount else 6"/>
         <t t-set="issuer" t-value="o._fm_invoice_issuer()"/>
+        <t t-set="has_discount" t-value="any(l.discount for l in o.invoice_line_ids if not l.display_type)"/>
+        <t t-set="cols" t-value="6 if has_discount else 5"/>
+        <t t-set="brand" t-value="'#af7253'"/>
+        <t t-set="ink" t-value="'#111827'"/>
+        <t t-set="rule" t-value="'#4b5563'"/>
+        <t t-set="tagline" t-value="company.report_header and company.report_header.striptags() or ('fm_cc_tagline' in company._fields and company.fm_cc_tagline) or ''"/>
+        <t t-set="dfmt" t-value="lambda d: d.strftime('%d/%m/%Y') if d else ''"/>
+        <t t-set="font" t-value="&quot;font-family:'Roboto', 'Helvetica Neue', Arial, sans-serif;&quot;"/>
+        <!-- Odoo declares only Roboto Regular; the reference prints bold,
+             medium and italic faces too, so they are declared here.
+             (wkhtmltopdf: layout tables use separate borders, a collapsed
+             table draws a hairline round itself.) -->
+        <t t-set="fm_css">
+            @font-face { font-family: 'Roboto'; src: url('/web/static/fonts/google/Roboto/Roboto-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+            @font-face { font-family: 'Roboto'; src: url('/web/static/fonts/google/Roboto/Roboto-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+            @font-face { font-family: 'Roboto'; src: url('/web/static/fonts/google/Roboto/Roboto-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; }
+            table.fm-plain { border-collapse: separate !important; border-spacing: 0 !important; }
+            table.fm-plain, table.fm-plain td, table.fm-plain tr { border: none !important; }
+        </t>
 
-        <!-- Its own letterhead, not the company document layout: that
-             layout is the contract and quotation letterhead, and the client
-             asked for invoices to carry their own (27 Nov 2026). The issuer
-             is the invoice's branch, by its trading name and address. -->
-        <t t-call="web.basic_layout">
-            <div class="page" style="font-family:'Helvetica Neue', Helvetica, Arial, sans-serif; font-size:12px; line-height:1.5; color:#2b2b2b;">
-                <style>
-                    .header img, .o_company_logo { max-height: 90px !important; max-width: 260px !important; width: auto !important; height: auto !important; }
-                    table.fm-plain, table.fm-plain td { border: none !important; }
-                </style>
-
-                <table class="fm-plain" style="width:100%; border-collapse:collapse; margin-bottom:6px;">
+        <div class="header" t-att-style="font + 'color:' + ink + ';'">
+            <style t-out="fm_css"/>
+            <div style="background:#f9f4f1; padding:9mm 0 0 0;">
+                <table class="fm-plain" style="width:100%; border-collapse:collapse;">
                     <tr>
-                        <td style="width:45%; vertical-align:middle;">
-                            <img t-if="company.logo" t-att-src="image_data_uri(company.logo)" style="max-height:70px; max-width:220px;" alt="Logo"/>
+                        <td style="width:45%; vertical-align:top; padding:0 0 0 9mm;">
+                            <table class="fm-plain" style="background:#ffffff; width:31mm; height:31mm;">
+                                <tr><td style="text-align:center; vertical-align:middle; padding:2mm;">
+                                    <img t-if="company.logo" t-att-src="image_data_uri(company.logo)" style="max-width:27mm; max-height:27mm;" alt="Logo"/>
+                                </td></tr>
+                            </table>
                         </td>
-                        <td style="text-align:right; vertical-align:top; font-size:11.5px; color:#444;">
-                            <div style="font-weight:700; font-size:13px; color:#1C2B3A;" t-esc="issuer['name']"/>
+                        <td style="vertical-align:top; text-align:right; font-size:13px; line-height:1.65; padding:0 9mm 0 0;">
+                            <div t-esc="issuer['name']"/>
                             <div t-foreach="issuer['lines']" t-as="ln" t-esc="ln"/>
-                            <div t-if="company.vat">TRN: <span t-field="company.vat"/></div>
-                            <div t-if="issuer['phone'] or issuer['email']">
-                                <t t-esc="issuer['phone']"/><t t-if="issuer['phone'] and issuer['email']"> · </t><t t-esc="issuer['email']"/>
-                            </div>
+                            <div t-if="company.vat">TRN NO # <t t-esc="company.vat"/></div>
+                            <div t-if="company.vat">Tax ID: <t t-esc="company.vat"/></div>
                         </td>
                     </tr>
                 </table>
-                <div style="border-top:3px solid #EE7A22; margin-bottom:14px;"/>
+                <table class="fm-plain" style="width:100%; border-collapse:collapse; margin-top:6px;">
+                    <tr>
+                        <td style="width:45%; vertical-align:bottom; padding:0 0 10px 9mm; color:#af7253; font-weight:700; font-size:13px;" t-esc="tagline"/>
+                        <td style="vertical-align:bottom; text-align:right; background:#ffffff; border-top-left-radius:22px; padding:6px 9mm 0 0;">
+                            <span style="color:#af7253; font-size:28px; font-weight:500; line-height:1.2;">
+                                <t t-esc="o._fm_document_title()"/> <t t-esc="o.name"/>
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
 
-                <div class="row mb-4">
-                    <div class="col-7">
-                        <h2 class="mb-0" style="color:#1C2B3A; font-size:24px; font-weight:700;"
-                            t-esc="o._fm_document_title()"/>
-                        <div style="font-size:13px; color:#777;" dir="rtl"
-                             t-esc="o._fm_document_title_ar()"/>
-                    </div>
-                    <div class="col-5">
-                        <table style="width:100%; border-collapse:collapse;">
-                            <tr>
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">Invoice No.</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right; font-weight:bold;"><span t-field="o.name"/></td>
-                            </tr>
-                            <tr>
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">Invoice Date</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right;" t-esc="o._fm_date(o.invoice_date)"/>
-                            </tr>
-                            <tr t-if="'delivery_date' in o._fields and o.delivery_date and o.delivery_date != o.invoice_date">
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">Date of Supply</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right;" t-esc="o._fm_date(o.delivery_date)"/>
-                            </tr>
-                            <tr t-if="o.invoice_date_due">
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">Payment Due</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right;" t-esc="o._fm_date(o.invoice_date_due)"/>
-                            </tr>
-                            <tr t-if="o.invoice_origin or o.ref">
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">LPO / Ref</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right;" t-esc="o.invoice_origin or o.ref"/>
-                            </tr>
-                            <tr t-if="contract">
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">Contract</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right;">
-                                    <span t-esc="contract.fm_contract_number or contract.name"/>
-                                </td>
-                            </tr>
-                            <!-- fm_branch owns branch_id and depends on this
-                                 module, so it is resolved at runtime: the
-                                 invoice must print with or without it. -->
-                            <tr t-if="'branch_id' in o._fields and o.branch_id">
-                                <td style="padding:3px 8px; border:1px solid #ddd; background:#f7f7f7; font-weight:bold;">Branch</td>
-                                <td style="padding:3px 8px; border:1px solid #ddd; text-align:right;"><span t-field="o.branch_id"/></td>
-                            </tr>
-                        </table>
-                    </div>
+        <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id" t-att-data-oe-lang="o.env.context.get('lang')">
+            <div class="page" t-att-style="font + 'padding:0 9mm; font-size:13.5px; line-height:1.5; color:' + ink + ';'">
+                <style t-out="fm_css"/>
+
+                <div style="margin:4px 0 18px 0;">
+                    <div t-esc="o.partner_id.name"/>
+                    <div t-field="o.partner_id" t-options='{"widget": "contact", "fields": ["address"], "no_marker": true}'/>
+                    <div t-if="o.partner_id.vat">TRN: <t t-esc="o.partner_id.vat"/></div>
                 </div>
 
-                <div class="row mb-3">
-                    <div class="col-6">
-                        <div style="font-size:10px; color:#999; text-transform:uppercase; letter-spacing:1px;">From</div>
-                        <div style="font-weight:700; text-transform:uppercase;" t-esc="issuer['name']"/>
-                        <div style="font-size:11px; color:#666;" t-foreach="issuer['lines']" t-as="ln" t-esc="ln"/>
-                        <div t-if="company.vat" style="font-size:11px; color:#666;">TRN: <span t-field="company.vat"/></div>
-                        <div t-if="company.company_registry" style="font-size:11px; color:#666;">Trade Licence: <span t-field="company.company_registry"/></div>
-                    </div>
-                    <div class="col-6">
-                        <div style="font-size:10px; color:#999; text-transform:uppercase; letter-spacing:1px;">Bill To</div>
-                        <div style="font-weight:700; text-transform:uppercase;" t-field="o.partner_id.name"/>
-                        <div style="font-size:11px; color:#666;" t-field="o.partner_id"
-                             t-options='{"widget": "contact", "fields": ["address"], "no_marker": true}'/>
-                        <div t-if="o.partner_id.vat" style="font-size:11px; color:#666;">TRN: <span t-field="o.partner_id.vat"/></div>
-                    </div>
-                </div>
+                <table class="fm-plain" style="width:100%; border-collapse:separate; background:#efeeee; border-radius:8px; margin-bottom:22px;">
+                    <tr>
+                        <td style="width:50%; padding:8px 8px 8px 8px; vertical-align:top;">
+                            <div style="font-weight:bold;">Invoice Date</div>
+                            <div t-esc="dfmt(o.invoice_date)"/>
+                        </td>
+                        <td t-if="'delivery_date' in o._fields and o.delivery_date and o.delivery_date != o.invoice_date" style="padding:8px; vertical-align:top;">
+                            <div style="font-weight:bold;">Date of Supply</div>
+                            <div t-esc="dfmt(o.delivery_date)"/>
+                        </td>
+                        <td style="padding:8px; vertical-align:top;">
+                            <t t-if="o.invoice_date_due">
+                                <div style="font-weight:bold;">Due Date</div>
+                                <div t-esc="dfmt(o.invoice_date_due)"/>
+                            </t>
+                        </td>
+                    </tr>
+                </table>
 
                 <!-- Shown only when this invoice's own fiscal position is
                      configured for it. Never asserted by default. -->
-                <p t-if="o._fm_reverse_charge()" style="font-size:11px; font-style:italic; color:#666;">
+                <p t-if="o._fm_reverse_charge()" style="font-size:11px; font-style:italic; color:#6b7280;">
                     This supply is subject to the reverse charge mechanism — the recipient is
                     required to account for VAT on this invoice.
                 </p>
 
-                <table style="width:100%; border-collapse:collapse; font-size:11.5px; margin-top:8px;">
-                    <thead>
-                        <tr style="background:#EE7A22; color:#ffffff; font-weight:bold;">
-                            <td style="width:26px; padding:6px 4px; text-align:center;">#</td>
-                            <td style="padding:6px;">Description</td>
-                            <td style="width:44px; padding:6px; text-align:center;">Qty</td>
-                            <td style="width:80px; padding:6px; text-align:right;">Unit Price</td>
-                            <td t-if="has_discount" style="width:50px; padding:6px; text-align:center;">Disc.%</td>
-                            <td style="width:46px; padding:6px; text-align:center;">VAT%</td>
-                            <td style="width:92px; padding:6px; text-align:right;">Amount</td>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <t t-foreach="o._fm_numbered_lines()" t-as="row">
-                            <t t-set="line" t-value="row['line']"/>
-                            <tr t-if="line.display_type == 'line_section'">
-                                <td t-att-colspan="cols" style="background:#f4f4f5; font-weight:bold; padding:5px 8px; border:1px solid #ddd;" t-esc="line.name"/>
+                <div t-attf-style="border:1px solid {{rule}}; border-radius:8px; overflow:hidden;">
+                    <table style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr t-attf-style="background:{{brand}}; color:#ffffff; font-weight:bold;">
+                                <td style="padding:7px 8px; text-align:left;">Description</td>
+                                <td style="width:13%; padding:7px 6px; text-align:right;">Quantity</td>
+                                <td style="width:11%; padding:7px 6px; text-align:right;">Unit Price</td>
+                                <td t-if="has_discount" style="width:8%; padding:7px 6px; text-align:right;">Disc.%</td>
+                                <td style="width:7%; padding:7px 6px; text-align:right;">Taxes</td>
+                                <td style="width:14%; padding:7px 8px; text-align:right;">Amount</td>
                             </tr>
-                            <tr t-elif="line.display_type == 'line_note'">
-                                <td t-att-colspan="cols" style="font-style:italic; color:#666; padding:4px 8px; border:1px solid #ddd;">
-                                    <span t-field="line.name"/>
-                                </td>
-                            </tr>
-                            <tr t-else="">
-                                <td style="text-align:center; padding:5px 4px; border:1px solid #ddd; vertical-align:top;" t-esc="row['no']"/>
-                                <td style="padding:5px 8px; border:1px solid #ddd; vertical-align:top;">
-                                    <span style="white-space:pre-line;" t-esc="o._fm_line_description(line)"/>
-                                </td>
-                                <td style="text-align:center; padding:5px 4px; border:1px solid #ddd; vertical-align:top;" t-esc="'%g' % line.quantity"/>
-                                <td style="text-align:right; padding:5px 8px; border:1px solid #ddd; vertical-align:top;"
-                                    t-out="line.price_unit" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                                <td t-if="has_discount" style="text-align:center; padding:5px 4px; border:1px solid #ddd; vertical-align:top;" t-esc="'%g' % line.discount"/>
-                                <td style="text-align:center; padding:5px 4px; border:1px solid #ddd; vertical-align:top;"
-                                    t-esc="'%g' % (line.tax_ids[:1].amount if line.tax_ids else 0)"/>
-                                <td style="text-align:right; padding:5px 8px; border:1px solid #ddd; vertical-align:top;"
-                                    t-out="line.price_subtotal" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                            </tr>
-                        </t>
-                    </tbody>
-                </table>
-
-                <table class="fm-plain" style="width:52%; margin-left:48%; border-collapse:collapse; font-size:11.5px; margin-top:10px; page-break-inside:avoid;">
-                    <tr>
-                        <td style="padding:3px 8px; text-align:left;">Subtotal (excl. VAT)</td>
-                        <td style="padding:3px 8px; text-align:right;"
-                            t-out="o.amount_untaxed" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                    </tr>
-                    <tr t-foreach="tax_lines" t-as="tl">
-                        <td style="padding:3px 8px; text-align:left;">
-                            <span t-esc="tl['name']"/> (<span t-esc="'%g' % tl['rate']"/>%)
-                        </td>
-                        <td style="padding:3px 8px; text-align:right;"
-                            t-out="tl['amount']" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                    </tr>
-                    <tr t-if="not tax_lines">
-                        <td style="padding:3px 8px; text-align:left;">VAT</td>
-                        <td style="padding:3px 8px; text-align:right;"
-                            t-out="o.amount_tax" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                    </tr>
-                    <tr style="font-weight:bold; font-size:13px;">
-                        <td style="padding:5px 8px; text-align:left; border-top:2px solid #EE7A22;">Total Payable</td>
-                        <td style="padding:5px 8px; text-align:right; border-top:2px solid #EE7A22; color:#EE7A22;"
-                            t-out="o.amount_total" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                    </tr>
-                    <tr t-if="'invoice_currency_rate' in o._fields and o.currency_id != company.currency_id">
-                        <td style="padding:3px 8px; text-align:left; font-size:10px; color:#666;">Exchange rate</td>
-                        <td style="padding:3px 8px; text-align:right; font-size:10px; color:#666;">
-                            1 <span t-esc="company.currency_id.name"/> =
-                            <span t-esc="'%.4f' % o.invoice_currency_rate"/> <span t-esc="o.currency_id.name"/>
-                        </td>
-                    </tr>
-                </table>
-
-                <t t-call="fm_documents.fm_paid_stamp"/>
-
-                <div t-if="o._fm_amount_in_words()" style="font-weight:bold; font-style:italic; margin-top:10px; clear:both;">
-                    Total in words: <t t-esc="o._fm_amount_in_words()"/> Only.
-                </div>
-
-                <!-- Shown only when the company really has a bank account on
-                     file. Bank details a customer is asked to pay into are
-                     never invented to fill a gap in the layout. -->
-                <div t-if="company.bank_ids" style="margin-top:22px; page-break-inside:avoid;">
-                    <t t-set="bank" t-value="company.bank_ids[0]"/>
-                    <div style="font-size:10px; color:#999; text-transform:uppercase; letter-spacing:1px;">Payment Details</div>
-                    <table class="fm-plain" style="width:70%; border-collapse:collapse; font-size:11.5px;">
-                        <tr t-if="bank.bank_id">
-                            <td style="padding:2px 8px 2px 0; color:#666; width:34%;">Bank</td>
-                            <td style="padding:2px 0;"><span t-field="bank.bank_id.name"/></td>
-                        </tr>
-                        <tr t-if="bank.acc_holder_name or company.name">
-                            <td style="padding:2px 8px 2px 0; color:#666;">Account Name</td>
-                            <td style="padding:2px 0;"><span t-esc="bank.acc_holder_name or company.name"/></td>
-                        </tr>
-                        <tr t-if="bank.acc_number">
-                            <td style="padding:2px 8px 2px 0; color:#666;">Account / IBAN</td>
-                            <td style="padding:2px 0;"><span t-field="bank.acc_number"/></td>
-                        </tr>
-                        <tr t-if="bank.bank_id.bic">
-                            <td style="padding:2px 8px 2px 0; color:#666;">SWIFT / BIC</td>
-                            <td style="padding:2px 0;"><span t-field="bank.bank_id.bic"/></td>
-                        </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="o.invoice_line_ids.sorted(lambda l: (-l.sequence, l.date, l.move_name, -l.id), reverse=True)" t-as="line">
+                                <tr t-if="line.display_type == 'line_section'">
+                                    <td t-att-colspan="cols" t-attf-style="font-weight:bold; padding:6px 8px; border-top:1px solid {{rule}};" t-esc="line.name"/>
+                                </tr>
+                                <tr t-elif="line.display_type == 'line_note'">
+                                    <td t-att-colspan="cols" t-attf-style="font-style:italic; padding:6px 8px; border-top:1px solid {{rule}};">
+                                        <span t-field="line.name"/>
+                                    </td>
+                                </tr>
+                                <tr t-elif="line.display_type == 'product'">
+                                    <td style="padding:10px 8px; vertical-align:top;">
+                                        <span style="white-space:pre-line;" t-esc="o._fm_line_description(line)"/>
+                                    </td>
+                                    <td t-attf-style="padding:10px 6px; text-align:right; vertical-align:top; border-left:1px solid {{rule}}; white-space:nowrap;">
+                                        <t t-esc="'{:,.2f}'.format(line.quantity)"/> <t t-esc="line.product_uom_id.name"/>
+                                    </td>
+                                    <td t-attf-style="padding:10px 6px; text-align:right; vertical-align:top; border-left:1px solid {{rule}}; white-space:nowrap;"
+                                        t-esc="'{:,.2f}'.format(line.price_unit)"/>
+                                    <td t-if="has_discount" t-attf-style="padding:10px 6px; text-align:right; vertical-align:top; border-left:1px solid {{rule}};"
+                                        t-esc="'%g' % line.discount"/>
+                                    <td t-attf-style="padding:10px 6px; text-align:right; vertical-align:top; border-left:1px solid {{rule}}; white-space:nowrap;"
+                                        t-esc="', '.join(t.invoice_label or ('%g%%' % t.amount) for t in line.tax_ids)"/>
+                                    <td t-attf-style="padding:10px 8px; text-align:right; vertical-align:top; border-left:1px solid {{rule}}; background:#f3f4f6; white-space:nowrap;"
+                                        t-out="line.price_subtotal" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </tr>
+                            </t>
+                        </tbody>
                     </table>
                 </div>
 
-                <div class="text-muted mt-4" style="font-size:11px; border-top:1px solid #ddd; padding-top:6px;">
-                    <t t-if="company.vat">TRN: <span t-field="company.vat"/> · </t>
-                    This is a tax invoice issued under Federal Decree-Law No. 8 of 2017.
+                <t t-set="tax_totals" t-value="o.tax_totals"/>
+                <table class="fm-plain" style="width:100%; border-collapse:collapse; page-break-inside:avoid;">
+                    <tr>
+                        <td style="width:52%; vertical-align:top; padding:52px 12px 0 0;">
+                            <div t-if="o.move_type in ('out_invoice', 'in_refund') and o.payment_reference" style="margin-bottom:12px;">
+                                Payment Communication: <b t-esc="o.payment_reference"/>
+                                <t t-if="o.partner_bank_id"><br/>on this account: <b t-esc="o.partner_bank_id.acc_number"/></t>
+                            </div>
+                            <t t-set="show_qr" t-value="o.display_qr_code and o.amount_residual"/>
+                            <table t-if="show_qr" class="fm-plain" style="border-collapse:collapse;">
+                                <t t-set="qr_code_url" t-value="o._generate_qr_code(silent_errors=True)"/>
+                                <tr t-if="qr_code_url">
+                                    <td style="vertical-align:top; padding:0 12px 0 0;"><img t-att-src="qr_code_url" style="width:120px; height:120px;"/></td>
+                                    <td style="vertical-align:top; color:#6b7280; font-style:italic; font-size:12.5px;">Scan this QR Code with<br/>your banking application</td>
+                                </tr>
+                            </table>
+                            <t t-set="show_link_qr" t-value="o.display_link_qr_code and o.amount_residual"/>
+                            <table t-if="show_link_qr" class="fm-plain" style="border-collapse:collapse;">
+                                <t t-set="portal_qr_code" t-value="o._generate_portal_payment_qr()"/>
+                                <tr t-if="portal_qr_code">
+                                    <td style="vertical-align:top; padding:0 12px 0 0;"><img t-att-src="portal_qr_code" style="width:120px; height:120px;"/></td>
+                                    <td style="vertical-align:top; font-size:12.5px; line-height:1.4; white-space:nowrap;">
+                                        <div style="font-weight:bold;">PAY IN A FLASH!</div>
+                                        <div style="color:#6b7280; font-style:italic;">Scan the QR code<br/>or click to pay online</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                        <td style="vertical-align:top; padding:0;">
+                            <div t-attf-style="border:1px solid {{rule}}; border-top:none; border-radius:0 0 8px 8px; overflow:hidden;">
+                                <table class="fm-plain" style="width:100%; border-collapse:collapse;">
+                                    <t t-foreach="tax_totals['subtotals']" t-as="subtotal">
+                                        <tr>
+                                            <td style="padding:8px 8px;" t-esc="subtotal['name']"/>
+                                            <td style="padding:8px 8px; text-align:right; white-space:nowrap;"
+                                                t-out="subtotal['base_amount_currency']" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                        </tr>
+                                        <tr t-foreach="subtotal['tax_groups']" t-as="tg" style="background:#edeff2;">
+                                            <td style="padding:8px 8px; border-top:1px solid #d1d5db !important;" t-esc="tg['group_name']"/>
+                                            <td style="padding:8px 8px; text-align:right; white-space:nowrap; border-top:1px solid #d1d5db !important;"
+                                                t-out="tg['tax_amount_currency']" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                        </tr>
+                                    </t>
+                                    <tr t-attf-style="background:{{brand}}; font-weight:bold;">
+                                        <td style="padding:9px 8px;">Total</td>
+                                        <td style="padding:9px 8px; text-align:right; white-space:nowrap;"
+                                            t-out="tax_totals['total_amount_currency']" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div style="text-align:right; margin-top:14px; line-height:1.35;">
+                                <div>Total amount in words:</div>
+                                <div style="font-size:11px; color:#6b7280;" t-esc="o.amount_total_words"/>
+                            </div>
+                            <t t-call="fm_documents.fm_paid_stamp"/>
+                            <div style="margin-top:28px; text-align:center; page-break-inside:avoid;">
+                                <img t-if="o.signature" t-att-src="image_data_uri(o.signature)" style="max-height:70px;"/>
+                                <div t-else="" style="height:70px;"/>
+                                <div t-attf-style="border-top:1px solid {{rule}}; padding-top:2px;">Authorized signatory</div>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <div t-if="not is_html_empty(o.narration)" style="margin-top:16px; color:#6b7280; font-size:12px;">
+                    <span t-field="o.narration"/>
                 </div>
             </div>
-        </t>
+        </div>
+
+        <div class="footer" t-att-style="font + 'padding:0 9mm; font-size:13.5px; color:' + ink + ';'">
+            <style t-out="fm_css"/>
+            <div t-attf-style="border-top:1px solid {{rule}};"/>
+            <table class="fm-plain" style="width:100%; border-collapse:collapse;">
+                <tr>
+                    <td style="padding-top:8px;" t-esc="issuer['email']"/>
+                    <td style="padding-top:8px; text-align:right; color:#6b7280;">Page <span class="page"/> / <span class="topage"/></td>
+                </tr>
+            </table>
+        </div>
     </template>
 
     <template id="report_fm_tax_invoice">

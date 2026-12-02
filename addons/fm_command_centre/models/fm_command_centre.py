@@ -483,6 +483,10 @@ class FmCommandCentre(models.AbstractModel):
         new = [c for c in contracts if started(c, start, end) and not c['renewal']]
         ren = [c for c in contracts if started(c, start, end) and c['renewal']]
         due = [c for c in contracts if c['end'] and as_of <= c['end'] <= in60]
+        # expired = the contract's end date has passed (the lifecycle stage is
+        # never set to Expired on this database, so the date is the truth)
+        expired = [c for c in contracts if c['end'] and c['end'] < as_of]
+        expired_month = [c for c in expired if start <= c['end'] < end]
         act = [c for c in contracts if active(c)]
 
         # monthly new vs renewals
@@ -572,6 +576,9 @@ class FmCommandCentre(models.AbstractModel):
             'total': len(contracts),
             'total_value': sum(c['amount'] for c in contracts),
             'due60': len(due), 'due60_value': sum(c['amount'] for c in due),
+            'expired': len(expired),
+            'expired_value': sum(c['amount'] for c in expired),
+            'expired_month': len(expired_month),
             # contract value (sale order, excl. VAT) behind each count
             'active_value': sum(c['amount'] for c in act),
             'new_value': sum(c['amount'] for c in new),
@@ -587,6 +594,8 @@ class FmCommandCentre(models.AbstractModel):
                           'name': 'New AMC contracts'},
             'drill_renewals': {'model': 'sale.order', 'domain': [('id', 'in', ids(ren))],
                                'name': 'AMC renewals'},
+            'drill_expired': {'model': 'sale.order', 'domain': [('id', 'in', ids(expired))],
+                              'name': 'Expired contracts'},
             'drill_due': {'model': 'sale.order', 'domain': [('id', 'in', ids(due))],
                           'name': 'Contracts due in 60 days'},
             'drill_visits': {'model': 'project.task', 'domain': visit_domain,

@@ -168,17 +168,19 @@
                         <t t-set="n" t-value="1"/><t t-set="title" t-value="'AMC Department'"/>
                         <t t-set="sub" t-value="'Contracts, renewals and recurring revenue.'"/>
                     </t>
-                    <div class="o_cc_kpis">
+                    <div class="o_cc_kpis o_cc_kpis5">
                         <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(d.amc.drill_active)"><b t-esc="num(d.amc.active)"/><span>active AMC contracts</span></div>
                         <div class="o_cc_kpi o_cc_bg_teal" t-on-click="() => this.open(d.amc.drill_new)"><b t-esc="num(d.amc.new)"/><span>new contracts in <t t-esc="d.month_label.split(' ')[0].slice(0,3)"/></span></div>
                         <div class="o_cc_kpi o_cc_bg_blue" t-on-click="() => this.open(d.amc.drill_renewals)"><b t-esc="num(d.amc.renewals)"/><span>renewals in <t t-esc="d.month_label.split(' ')[0].slice(0,3)"/></span></div>
                         <div class="o_cc_kpi o_cc_bg_navy" t-on-click="() => this.open(d.amc.drill_due)"><b t-esc="num(d.amc.due60)"/><span>due in next 60 days</span><small>AED <t t-esc="k(d.amc.due60_value)"/> at stake</small></div>
+                        <div class="o_cc_kpi o_cc_bg_red" t-on-click="() => this.open(d.amc.drill_expired)"><b t-esc="num(d.amc.expired)"/><span>expired contracts</span><small><t t-esc="num(d.amc.expired_month)"/> expired in <t t-esc="d.month_label.split(' ')[0].slice(0,3)"/></small></div>
                     </div>
-                    <div class="o_cc_kpis o_cc_kpis_value">
+                    <div class="o_cc_kpis o_cc_kpis_value o_cc_kpis5">
                         <div class="o_cc_kpi o_cc_val o_cc_val_blue" t-on-click="() => this.open(d.amc.drill_active)"><b>AED <t t-esc="k(d.amc.active_value)"/></b><span>active contracts value</span></div>
                         <div class="o_cc_kpi o_cc_val o_cc_val_teal" t-on-click="() => this.open(d.amc.drill_new)"><b>AED <t t-esc="k(d.amc.new_value)"/></b><span>new contracts value</span></div>
                         <div class="o_cc_kpi o_cc_val o_cc_val_blue" t-on-click="() => this.open(d.amc.drill_renewals)"><b>AED <t t-esc="k(d.amc.renewals_value)"/></b><span>renewals value</span></div>
                         <div class="o_cc_kpi o_cc_val o_cc_val_navy" t-on-click="() => this.open(d.amc.drill_due)"><b>AED <t t-esc="k(d.amc.due60_value)"/></b><span>value due in 60 days</span></div>
+                        <div class="o_cc_kpi o_cc_val o_cc_val_red" t-on-click="() => this.open(d.amc.drill_expired)"><b>AED <t t-esc="k(d.amc.expired_value)"/></b><span>expired contracts value</span></div>
                     </div>
                     <h3 class="o_cc_h3">🔁 New contracts vs renewals</h3>
                     <div class="o_cc_legend"><span class="o_cc_lg_teal">New contracts</span><span class="o_cc_lg_amc">Renewals</span></div>

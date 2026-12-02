@@ -16,6 +16,10 @@
                     invisible="report_type != 'qweb-pdf'"
                     widget="pdf_viewer"
                 />
+                <field
+                    name="no_company_letterhead"
+                    invisible="report_type != 'qweb-pdf'"
+                />
             </field>
         </field>
     </record>

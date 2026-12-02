@@ -489,7 +489,8 @@ class FmSalesDashboard(models.AbstractModel):
             amount, n = Move._read_group(dom, [], ['amount_residual:sum', '__count'])[0]
             rows.append({'key': key, 'label': label, 'amount': amount or 0.0, 'count': n,
                          'drill': {'model': 'account.move', 'name': 'Unpaid · %s' % label, 'domain': dom}})
-        return {'rows': rows, 'total': sum(r['amount'] for r in rows)}
+        return {'rows': rows, 'total': sum(r['amount'] for r in rows),
+                'drill': {'model': 'account.move', 'name': 'Unpaid invoices', 'domain': base}}
 
     def _followups(self, ctx, open_dom, due_dom):
         Sale = self.env['sale.order']
@@ -559,7 +560,6 @@ class FmSalesDashboard(models.AbstractModel):
             'pipe_page': self._pipe_page(ctx),
             'team_cards': self._team_cards(ctx, ctx.get('user_rows', rows), team_opts, sales, prev_sales, targets),
             'cust_page': self._cust_page(ctx, out, new_ids),
-            'coll_page': self._coll_page(ctx, ctx.get('user_rows', rows), due_dom),
             'fu_page': self._fu_page(ctx, open_dom, users),
         }
 
@@ -812,48 +812,6 @@ class FmSalesDashboard(models.AbstractModel):
         return {'invoiced': n, 'new': n_new, 'returning': max(n - n_new, 0),
                 'avg': total / n if n else 0.0, 'top10_share': self._pct(top10, total, 0),
                 'categories': cat_rows, 'cat_total': ctotal}
-
-    def _coll_page(self, ctx, rows, due_dom):
-        Move = self.env['account.move']
-        today = fields.Date.context_today(self)
-        start, end = ctx['start'], ctx['end']
-        open_dom = self._inv_domain(ctx, types=('out_invoice',)) + [('amount_residual', '>', 0)]
-        total = Move._read_group(open_dom, [], ['amount_residual:sum'])[0][0] or 0.0
-        over_amt, over_n = Move._read_group(due_dom, [], ['amount_residual:sum', '__count'])[0]
-        over_amt = over_amt or 0.0
-        Pay = self.env['account.payment']
-        pdom = [('payment_type', '=', 'inbound'), ('partner_type', '=', 'customer'),
-                ('state', 'not in', ('draft', 'canceled', 'rejected')),
-                ('date', '>=', _d(start)), ('date', '<', _d(end)),
-                ('company_id', 'in', self.env.companies.ids)]
-        collected = sum(Pay.search(pdom).mapped('amount_company_currency_signed'))
-        s90 = sum(self._invoiced_by_user(ctx, today - timedelta(days=90), today + timedelta(days=1)).values())
-        dso = round(total / s90 * 90) if s90 > 0 else None
-        recv = {k.id or False: v for k, v in Move._read_group(open_dom, ['invoice_user_id'], ['amount_residual:sum'])}
-        cnt = {k.id or False: v for k, v in Move._read_group(due_dom, ['invoice_user_id'], ['__count'])}
-        by_user = [{'name': r['name'], 'initials': r['initials'], 'receivable': recv.get(r['id'], 0.0),
-                    'overdue': r['overdue'], 'count': cnt.get(r['id'], 0),
-                    'pct': self._pct(r['overdue'], recv.get(r['id'], 0.0), 0), 'drill': r['drill_overdue']}
-                   for r in rows if recv.get(r['id'])]
-        by_user.sort(key=lambda r: -r['overdue'])
-        owing = []
-        for p, amt, oldest in sorted(Move._read_group(due_dom, ['commercial_partner_id'],
-                                                      ['amount_residual:sum', 'invoice_date_due:min']),
-                                     key=lambda r: -(r[1] or 0.0))[:6]:
-            owing.append({'name': p.name, 'value': amt or 0.0, 'days': (today - oldest).days if oldest else 0,
-                          'drill': {'model': 'account.move', 'name': 'Overdue · %s' % p.name,
-                                    'domain': due_dom + [('commercial_partner_id', '=', p.id)]}})
-        oldest = [{'name': m.name, 'customer': m.partner_id.name or '', 'user': m.invoice_user_id.name or '',
-                   'due': fields.Date.to_string(m.invoice_date_due), 'days': (today - m.invoice_date_due).days,
-                   'value': m.amount_residual,
-                   'drill': {'model': 'account.move', 'name': m.name, 'domain': [('id', '=', m.id)]}}
-                  for m in Move.search(due_dom, order='invoice_date_due asc, id', limit=6)]
-        return {'total': total, 'overdue': over_amt, 'overdue_n': over_n,
-                'overdue_pct': self._pct(over_amt, total, 0), 'collected': collected, 'dso': dso,
-                'drill_collected': {'model': 'account.payment', 'name': 'Collected this month', 'domain': pdom},
-                'drill_overdue': {'model': 'account.move', 'name': 'Overdue invoices', 'domain': due_dom},
-                'by_user': by_user, 'owing': owing, 'owing_max': max([o['value'] for o in owing] + [1]),
-                'oldest': oldest}
 
     def _fu_page(self, ctx, open_dom, users):
         Act = self.env['mail.activity']

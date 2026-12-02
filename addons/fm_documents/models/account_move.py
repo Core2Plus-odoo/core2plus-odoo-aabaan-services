@@ -72,13 +72,29 @@ class AccountMove(models.Model):
     def _fm_invoice_branch(self):
         """The branch this invoice is issued from, or an empty record.
 
-        fm_branch owns ``branch_id`` and depends on this module, so the
-        branch is resolved at runtime; the command centre's derived branch
-        is the fallback when the invoice itself carries none."""
+        1. the branch set on the invoice itself (``branch_id``);
+        2. otherwise the branch of the invoice's Emirate -- the field the
+           user fills on the invoice form (``x_aabaan_emirate_id``, a Studio
+           field, so read only when present);
+        3. otherwise none, and the company prints as the issuer.
+
+        Not the command centre's derived ``fm_cc_branch_id``: that is a
+        guess from the customer's history, good enough for a dashboard but
+        wrong on ~25% of invoices (an Ajman invoice printed the Sharjah
+        address, 2 Dec 2026). fm_branch owns ``branch_id`` and depends on
+        this module, so everything here is resolved at runtime."""
         self.ensure_one()
-        for fname in ("branch_id", "fm_cc_branch_id"):
-            if fname in self._fields and self[fname]:
-                return self[fname]
+        if "branch_id" in self._fields and self.branch_id:
+            return self.branch_id
+        state = "x_aabaan_emirate_id" in self._fields and self.x_aabaan_emirate_id
+        Branch = self.env.get("fm.branch")
+        if state and Branch is not None and "emirate" in Branch._fields:
+            name = (state.name or "").lower()
+            labels = dict(Branch._fields["emirate"]._description_selection(self.env))
+            for branch in Branch.sudo().search([]):
+                keys = {(branch.emirate or "").lower(), (labels.get(branch.emirate) or "").lower()}
+                if any(k and (k in name or name in k) for k in keys):
+                    return branch
         return False
 
     def _fm_invoice_issuer(self):
@@ -95,7 +111,7 @@ class AccountMove(models.Model):
         else:
             partner = company.partner_id
             lines = [part for part in (partner.street, partner.street2,
-                                       " ".join(p for p in (partner.city, partner.state_id.name) if p),
+                                       " ".join(dict.fromkeys(p for p in (partner.city, partner.state_id.name) if p)),
                                        partner.country_id.name) if part]
         return {
             "name": name,

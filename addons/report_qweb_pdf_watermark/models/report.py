@@ -43,6 +43,12 @@ class Report(models.Model):
     pdf_watermark = fields.Binary(
         "Watermark", help="Upload an pdf file to use as an watermark on this report."
     )
+    no_company_letterhead = fields.Boolean(
+        "No Company Letterhead",
+        help="Local change (Aabaan): print this report without the company "
+        "letterhead, and keep its own header and footer. For documents with "
+        "a design of their own, such as the FM Tax Invoice.",
+    )
     pdf_watermark_expression = fields.Char(
         "Watermark expression",
         help="An expression yielding the base64 "
@@ -80,7 +86,7 @@ class Report(models.Model):
     def _uses_company_letterhead(self):
         """The company letterhead (watermark) is printed on this report."""
         self.ensure_one()
-        if self.report_type != "qweb-pdf":
+        if self.report_type != "qweb-pdf" or self.no_company_letterhead:
             return False
         if self.pdf_watermark or self.pdf_watermark_expression:
             # the report carries its own watermark, the company one is not used

@@ -346,6 +346,7 @@ $cc-soft: #f4f5f9;
         grid-template-columns: repeat(4, 1fr);
         gap: 10px;
         &.o_cc_kpis3 { grid-template-columns: repeat(3, 1fr); }
+        &.o_cc_kpis5 { grid-template-columns: repeat(5, 1fr); }
     }
     .o_cc_kpi {
         border-radius: 12px;
@@ -375,6 +376,7 @@ $cc-soft: #f4f5f9;
         &.o_cc_val_blue { border-color: $cc-blue; b { color: $cc-blue; } }
         &.o_cc_val_teal { border-color: $cc-teal; b { color: $cc-teal; } }
         &.o_cc_val_navy { border-color: $cc-navy; b { color: $cc-navy; } }
+        &.o_cc_val_red { border-color: $cc-red; b { color: $cc-red; } }
     }
     .o_cc_bg_blue { background: $cc-blue; }
     .o_cc_bg_teal { background: $cc-teal; }
@@ -557,7 +559,7 @@ $cc-soft: #f4f5f9;
     @media (max-width: 860px) {
         .o_cc_page { padding: 20px 16px 64px; }
         .o_cc_footer { padding: 10px 16px; }
-        .o_cc_tiles4, .o_cc_kpis, .o_cc_index .o_cc_index_grid, .o_cc_checks {
+        .o_cc_tiles4, .o_cc_kpis, .o_cc_kpis.o_cc_kpis5, .o_cc_index .o_cc_index_grid, .o_cc_checks {
             grid-template-columns: repeat(2, 1fr);
         }
         .o_cc_two { grid-template-columns: 1fr; }

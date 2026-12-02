@@ -240,3 +240,32 @@ class ProjectTaskType(models.Model):
              "requires this to be enforced in system logic, not left "
              "optional for any user role.",
     )
+
+    def write(self, vals):
+        """Refuse to archive an FM workflow stage.
+
+        Odoo archives every task in a stage when the stage is archived
+        (project.task.type.write). On 1 Dec 2026 the Assigned stage was
+        archived from the Maintenance Calendar and took 6,789 contract jobs
+        with it: Visits showed 0, and Create Job was already gone because
+        the contracts were Approved. Create Job and the job flow need these
+        stages, so they stay active; fold a column to hide it instead.
+        """
+        if "active" in vals and not vals["active"]:
+            fm_stages = self.filtered(lambda s: s._fm_is_workflow_stage())
+            if fm_stages:
+                raise UserError(_(
+                    "\"%(stages)s\" is a Facility Management job stage. "
+                    "Archiving it would archive every job in it, and Create "
+                    "Job puts new jobs there. Fold the column instead if you "
+                    "want to hide it.",
+                    stages=", ".join(fm_stages.mapped("name"))))
+        return super().write(vals)
+
+    def _fm_is_workflow_stage(self):
+        self.ensure_one()
+        return bool(self.env["ir.model.data"].sudo().search_count([
+            ("module", "=", "fm_fsm"),
+            ("model", "=", "project.task.type"),
+            ("res_id", "=", self.id),
+        ]))

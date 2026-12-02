@@ -135,3 +135,14 @@ class TestCeoDashboard(TransactionCase):
         self.assertAlmostEqual(amc['total_value'], sum(c['amount'] for c in contracts), places=2)
         self.assertGreaterEqual(amc['total'], amc['active'])
         self.assertEqual(amc['drill_total']['domain'], [('id', 'in', [c['id'] for c in contracts])])
+
+    def test_expired_contracts_and_value(self):
+        Dash = self.env['fm.command.centre']
+        data = Dash.get_data(False, True)
+        amc = data['amc']
+        as_of = fields.Date.context_today(Dash)
+        expired = [c for c in Dash._contracts() if c['end'] and c['end'] < as_of]
+        self.assertEqual(amc['expired'], len(expired))
+        self.assertAlmostEqual(amc['expired_value'], sum(c['amount'] for c in expired), places=2)
+        self.assertLessEqual(amc['expired_month'], amc['expired'])
+        self.assertEqual(amc['drill_expired']['domain'], [('id', 'in', [c['id'] for c in expired])])

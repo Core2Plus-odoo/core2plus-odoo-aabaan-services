@@ -49,7 +49,6 @@ export class FmSalesDashboard extends Component {
             { key: "pipeline", label: "Pipeline" },
             { key: "teams", label: "Teams" },
             { key: "customers", label: "Customers & Products" },
-            { key: "collections", label: "Collections" },
             { key: "followups", label: "Follow-ups" },
         ].map((s, i) => ({ ...s, num: i + 1 }));
     }
@@ -261,18 +260,6 @@ export class FmSalesDashboard extends Component {
                              { v: p.returning, l: "returning customers" },
                              { v: "AED " + k(p.avg), l: "average per customer" },
                              { v: p.top10_share === null ? "—" : p.top10_share + "%", l: "from top 10 customers", tone: "orange" },
-                         ] };
-            }
-            case "collections": {
-                const p = d.coll_page;
-                return { eyebrow: "Collections", a: "Cash is", b: "king",
-                         sub: "Unpaid customer invoices as of today.",
-                         chips: [
-                             { v: "AED " + k(p.total), l: "total receivables" },
-                             { v: "AED " + k(p.overdue), l: `overdue · ${p.overdue_n} invoices`, tone: "orange", drill: p.drill_overdue },
-                             { v: p.overdue_pct === null ? "—" : p.overdue_pct + "%", l: "of receivables overdue" },
-                             { v: "AED " + k(p.collected), l: "collected this month", tone: "teal", drill: p.drill_collected },
-                             { v: p.dso === null ? "—" : p.dso + " days", l: "days sales outstanding" },
                          ] };
             }
             case "followups": {
