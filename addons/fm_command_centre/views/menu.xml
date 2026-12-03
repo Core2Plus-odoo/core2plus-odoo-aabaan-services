@@ -33,10 +33,13 @@
               action="action_command_centre"
               sequence="1"/>
 
+    <!-- Hidden for now on client request (3 Dec 2026). Remove active="False"
+         to show the CEO Summary menu again. -->
     <menuitem id="menu_command_centre_dashboard_compact"
               name="CEO Summary"
               parent="menu_command_centre_root"
               action="action_command_centre_compact"
+              active="False"
               sequence="2"/>
 
     <menuitem id="menu_budget_dashboard"
