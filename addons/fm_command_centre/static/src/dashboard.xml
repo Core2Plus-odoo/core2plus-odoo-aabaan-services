@@ -77,7 +77,9 @@
                 <t t-set="compact" t-value="isCompact"/>
 
                 <!-- ============ COVER ============ -->
-                <section class="o_cc_page o_cc_cover">
+                <!-- Client request (3 Dec 2026): the cover shows only with the
+                     AMC Department section (and "All"), not on sections 2-10. -->
+                <section t-if="state.section === 'amc' or state.section === 'all'" class="o_cc_page o_cc_cover">
                   <div class="o_cc_cover_left">
                     <div class="o_cc_logo_row">
                         <img t-att-src="'/web/image/res.company/' + d.company_id + '/logo'" alt="" class="o_cc_logo"/>

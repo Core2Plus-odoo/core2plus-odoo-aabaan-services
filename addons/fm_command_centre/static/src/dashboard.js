@@ -23,7 +23,7 @@ export class FmCommandCentre extends Component {
             loading: false,
             month: false,
             includeDraft: true,
-            // Which numbered section is on screen; the cover always is.
+            // Which numbered section is on screen; the cover shows with "amc" and "all" only.
             section: "amc",
             service: false,
             branch: false,
