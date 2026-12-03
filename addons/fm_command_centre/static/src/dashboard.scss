@@ -1112,6 +1112,8 @@ $cc-grps: ($cc-navy, $cc-blue, $cc-orange, $cc-teal, $cc-green, $cc-amber-bg, #8
 // Sales Team Dashboard pages are full reports: one per row even under "All"
 @media screen {
     .o_cc_root.o_cc_sales .o_cc_pages { grid-template-columns: minmax(0, 1fr) !important; max-width: 1500px; margin: 0 auto; }
+    // Sales Team and CRM dashboards use the full screen width: no empty side gaps
+    .o_cc_root.o_cc_sales .o_cc_pages { max-width: none; }
     .o_cc_root.o_cc_sales .o_cc_split2.o_cc_split_rank { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
 }
 
