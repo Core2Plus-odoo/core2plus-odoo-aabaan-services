@@ -175,8 +175,11 @@ class Report(models.Model):
         watermark = None
         if self.pdf_watermark or report_sudo.pdf_watermark:
             watermark = b64decode(self.pdf_watermark or report_sudo.pdf_watermark)
-        elif report_sudo._uses_company_letterhead():
-            # local change (Aabaan): every PDF report of the documents' company
+        elif report_sudo and report_sudo._uses_company_letterhead():
+            # local change (Aabaan): every PDF report of the documents' company.
+            # PDFs printed without a report action (Accounting reports such as
+            # Profit and Loss or Balance Sheet pass no report_ref) have no
+            # report record, so no letterhead is applied to them.
             watermark = b64decode(report_sudo._letterhead_company().pdf_watermark)
         elif docids:
             watermark = safe_eval(

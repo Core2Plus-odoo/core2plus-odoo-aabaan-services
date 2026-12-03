@@ -61,3 +61,15 @@ class TestReportQwebPdfWatermark(HttpCase):
         # test 2
         numpages = 2
         self.assertTrue(self.env["ir.actions.report"].pdf_has_usable_pages(numpages))
+
+    def test_pdf_without_report_action(self):
+        """Accounting reports (Profit and Loss, Balance Sheet) export their PDF
+        through _run_wkhtmltopdf with no report_ref. With a company letterhead
+        set this used to fail with "Expected singleton: ir.actions.report()"."""
+        self.env.company.pdf_watermark = self.env.company.logo
+        pdf = (
+            self.env["ir.actions.report"]
+            .with_context(force_report_rendering=True)
+            ._run_wkhtmltopdf(["<html><body><p>Profit and Loss</p></body></html>"])
+        )
+        self.assertTrue(pdf.startswith(b"%PDF"))
