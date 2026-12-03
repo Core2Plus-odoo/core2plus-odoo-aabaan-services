@@ -57,7 +57,12 @@ class Report(models.Model):
     )
 
     def _render_qweb_pdf(self, report_ref, res_ids=None, data=None):
-        if not self.env.context.get("res_ids"):
+        # Local change (Aabaan): test for the KEY, not its value. A report
+        # printed from a wizard with ``data`` arrives with res_ids=None, so
+        # the value stays falsy after with_context(res_ids=None) and this
+        # method called itself until RecursionError (Customer Statement,
+        # 3 Dec 2026).
+        if "res_ids" not in self.env.context:
             return (
                 super()
                 .with_context(res_ids=res_ids)
