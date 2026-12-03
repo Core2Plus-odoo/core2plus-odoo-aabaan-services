@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Customer Statement — open items as of a date (client, 3 Dec 2026:
+         "customers ask for a statement and what we download lists all the
+         invoices; make it like our old one"). Their reference was Odoo's
+         Open Items: only what is still unpaid, with a running balance. This
+         is that on the FM letterhead, plus an ageing summary and open
+         credits. Bound to the Print menu on customers; the wizard picks the
+         date and several customers at once. -->
+    <record id="action_report_fm_customer_statement" model="ir.actions.report">
+        <field name="name">Customer Statement</field>
+        <field name="model">res.partner</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">fm_documents.report_fm_customer_statement</field>
+        <field name="report_file">fm_documents.report_fm_customer_statement</field>
+        <field name="print_report_name">'Statement - %s' % (object.commercial_partner_id.name or '')</field>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_fm_tax_invoice"/>
+    </record>
+    <function model="ir.actions.report" name="_fm_tax_invoice_own_design"/>
+
+    <record id="action_fm_customer_statement_wizard" model="ir.actions.act_window">
+        <field name="name">Customer Statement (pick date)</field>
+        <field name="res_model">fm.customer.statement.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_view_types">list,form</field>
+    </record>
+
+    <record id="view_fm_customer_statement_wizard" model="ir.ui.view">
+        <field name="name">fm.customer.statement.wizard.form</field>
+        <field name="model">fm.customer.statement.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Customer Statement">
+                <group>
+                    <field name="as_of"/>
+                    <field name="partner_ids" widget="many2many_tags"/>
+                    <field name="skip_empty"/>
+                </group>
+                <p class="text-muted">
+                    Lists only what each customer still owes as of the date: unpaid invoices and open
+                    credits, with a running balance and an ageing summary. Invoices dated after the
+                    statement date are left out.
+                </p>
+                <footer>
+                    <button name="action_print" type="object" string="Print" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <template id="report_fm_customer_statement_document">
+        <t t-set="company" t-value="doc['company']"/>
+        <t t-set="partner" t-value="doc['partner']"/>
+        <t t-set="cur" t-value="doc['currency']"/>
+        <t t-set="brand" t-value="'#af7253'"/>
+        <t t-set="ink" t-value="'#111827'"/>
+        <t t-set="money" t-value="lambda v: '{:,.2f}'.format(v or 0.0)"/>
+        <t t-set="font" t-value="&quot;font-family:'Roboto', 'Helvetica Neue', Arial, sans-serif;&quot;"/>
+        <t t-set="addr" t-value="[p for p in (company.partner_id.street, company.partner_id.street2, ' '.join(dict.fromkeys(x for x in (company.partner_id.city, company.partner_id.state_id.name) if x)), company.partner_id.country_id.name) if p]"/>
+        <t t-set="fm_css">
+            table.fm-plain { border-collapse: separate !important; border-spacing: 0 !important; }
+            table.fm-plain, table.fm-plain td, table.fm-plain tr { border: none !important; }
+        </t>
+
+        <div class="header" t-att-style="font + 'color:' + ink + ';'">
+            <style t-out="fm_css"/>
+            <div style="background:#f9f4f1; padding:9mm 0 0 0;">
+                <table class="fm-plain" style="width:100%;">
+                    <tr>
+                        <td style="width:45%; vertical-align:top; padding:0 0 0 9mm;">
+                            <table class="fm-plain" style="background:#ffffff; width:31mm; height:31mm;">
+                                <tr><td style="text-align:center; vertical-align:middle; padding:2mm;">
+                                    <img t-if="company.logo" t-att-src="image_data_uri(company.logo)" style="max-width:27mm; max-height:27mm;" alt="Logo"/>
+                                </td></tr>
+                            </table>
+                        </td>
+                        <td style="vertical-align:top; text-align:right; font-size:13px; line-height:1.65; padding:0 9mm 0 0;">
+                            <div t-esc="company.name"/>
+                            <div t-foreach="addr" t-as="ln" t-esc="ln"/>
+                            <div t-if="company.vat">TRN: <t t-esc="company.vat"/></div>
+                        </td>
+                    </tr>
+                </table>
+                <table class="fm-plain" style="width:100%; margin-top:6px;">
+                    <tr>
+                        <td style="width:45%;"/>
+                        <td style="vertical-align:bottom; text-align:right; background:#ffffff; border-top-left-radius:22px; padding:6px 9mm 0 0;">
+                            <span style="color:#af7253; font-size:28px; font-weight:500; line-height:1.2;">Statement of Account</span>
+                            <div style="color:#af7253; font-size:15px;">كشف حساب</div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="article">
+            <div class="page" t-att-style="font + 'padding:0 9mm; font-size:13px; line-height:1.5; color:' + ink + ';'">
+                <style t-out="fm_css"/>
+                <table class="fm-plain" style="width:100%; margin:4px 0 14px 0;">
+                    <tr>
+                        <td style="vertical-align:top; width:60%;">
+                            <div style="font-weight:700;" t-esc="partner.name"/>
+                            <div style="white-space:pre-line;" t-esc="partner._display_address(without_company=True)"/>
+                            <div t-if="partner.vat">TRN: <t t-esc="partner.vat"/></div>
+                        </td>
+                        <td style="vertical-align:top; text-align:right;">
+                            <table class="fm-plain" style="margin-left:auto; background:#f3f4f6; border-radius:8px;">
+                                <tr><td style="padding:6px 12px; color:#6b7280;">As of</td><td style="padding:6px 12px; font-weight:700;" t-esc="dfmt(as_of)"/></tr>
+                                <tr><td style="padding:0 12px 6px; color:#6b7280;">Balance due</td><td style="padding:0 12px 6px; font-weight:700;"><t t-esc="money(doc['total'])"/> <t t-esc="cur.name"/></td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <table style="width:100%; border-collapse:collapse;">
+                    <thead>
+                        <tr t-attf-style="background:{{brand}}; color:#ffffff;">
+                            <th style="padding:7px 8px; text-align:left;">Reference</th>
+                            <th style="padding:7px 8px; text-align:left;">Type</th>
+                            <th style="padding:7px 8px; text-align:left;">Date</th>
+                            <th style="padding:7px 8px; text-align:left;">Due date</th>
+                            <th style="padding:7px 8px; text-align:right;">Days overdue</th>
+                            <th style="padding:7px 8px; text-align:right;">Amount due</th>
+                            <th style="padding:7px 8px; text-align:right;">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="doc['rows']" t-as="r" style="border-bottom:1px solid #e5e7eb; page-break-inside:avoid;">
+                            <td style="padding:6px 8px;"><t t-esc="r['ref']"/><div t-if="r['your_ref']" style="color:#6b7280; font-size:11px;" t-esc="r['your_ref']"/></td>
+                            <td style="padding:6px 8px;" t-esc="r['kind']"/>
+                            <td style="padding:6px 8px;" t-esc="dfmt(r['date'])"/>
+                            <td style="padding:6px 8px;" t-esc="dfmt(r['due'])"/>
+                            <td t-attf-style="padding:6px 8px; text-align:right; color:{{'#b91c1c' if r['days'] else '#6b7280'}};" t-esc="r['days'] or '—'"/>
+                            <td style="padding:6px 8px; text-align:right;" t-esc="money(r['residual'])"/>
+                            <td style="padding:6px 8px; text-align:right; background:#f9f4f1; font-weight:500;" t-esc="money(r['balance'])"/>
+                        </tr>
+                        <tr t-if="not doc['rows']">
+                            <td colspan="7" style="padding:14px 8px; text-align:center; color:#6b7280;">Nothing open: the account is settled as of this date.</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table class="fm-plain" style="width:100%; margin-top:14px; page-break-inside:avoid;">
+                    <tr>
+                        <td style="vertical-align:top; width:58%; padding-right:14px;">
+                            <div style="font-weight:700; margin-bottom:4px;">Ageing</div>
+                            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                                <tr style="background:#f3f4f6;">
+                                    <td t-foreach="doc['ageing']" t-as="a" style="padding:5px 6px; text-align:center; color:#6b7280;" t-esc="a[0]"/>
+                                </tr>
+                                <tr>
+                                    <td t-foreach="doc['ageing']" t-as="a" style="padding:5px 6px; text-align:center; font-weight:500;" t-esc="money(a[1])"/>
+                                </tr>
+                            </table>
+                        </td>
+                        <td style="vertical-align:top;">
+                            <table class="fm-plain" style="width:100%;">
+                                <tr t-if="doc['credits']"><td style="padding:3px 0;">Open credits</td><td style="text-align:right;" t-esc="money(doc['credits'])"/></tr>
+                                <tr><td style="padding:3px 0;">Of which overdue</td><td style="text-align:right; color:#b91c1c;" t-esc="money(doc['overdue'])"/></tr>
+                                <tr t-attf-style="background:{{brand}}; color:#ffffff; font-weight:700;">
+                                    <td style="padding:7px 8px;">Total due (<t t-esc="cur.name"/>)</td>
+                                    <td style="padding:7px 8px; text-align:right;" t-esc="money(doc['total'])"/>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <div style="margin-top:18px; font-size:12px; color:#374151; page-break-inside:avoid;">
+                    <t t-set="bank" t-value="company.bank_ids[:1]"/>
+                    <div t-if="bank">Please pay to <b t-esc="bank.bank_id.name or ''"/> · Account <b t-esc="bank.acc_number"/><t t-if="'iban' in bank._fields and bank.iban"> · IBAN <b t-esc="bank.iban"/></t>, quoting the invoice numbers.</div>
+                    <div style="margin-top:6px; color:#6b7280;">This statement lists open items only. If your records differ, please contact us within 15 days of the statement date.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer" t-att-style="font + 'padding:0 9mm; font-size:12px; color:' + ink + ';'">
+            <div style="border-top:1px solid #4b5563;"/>
+            <table class="fm-plain" style="width:100%;">
+                <tr>
+                    <td style="padding-top:8px;" t-esc="company.email or ''"/>
+                    <td style="padding-top:8px; text-align:right; color:#6b7280;">Page <span class="page"/> / <span class="topage"/></td>
+                </tr>
+            </table>
+        </div>
+    </template>
+
+    <template id="report_fm_customer_statement">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="fm_documents.report_fm_customer_statement_document"/>
+            </t>
+        </t>
+    </template>
+
+</odoo>
