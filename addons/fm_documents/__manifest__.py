@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "FM Documents",
-    "version": "19.0.3.9.0",
+    "version": "19.0.3.9.1",
     "category": "Facility Management",
     "summary": "Branded PDF documents — job sheet, quotation, contract, tax invoice",
     "description": """
@@ -23,10 +23,11 @@ second letterhead of our own to keep in step.
   reverse-charge notice where the fiscal position actually calls for it, and
   the company's real bank details where it has them.
 
-Customer Statement (Print menu on customers, or "Customer Statement (pick
-date)" for a date and several customers): open items only — unpaid
-invoices and open credits as of the date, running balance, ageing, bank
-details — on the same letterhead. Invoices dated after the statement date
+Open Statement (Print menu on customers, or "Open Statement (pick date)"
+for a date and several customers): outstanding invoices only as of the
+date, like the client's old Open Statement, with running balance, ageing
+and bank details, on the same letterhead. Unapplied payments and credit
+notes can be added from the date wizard. Invoices dated after the statement date
 never appear.
 
 The Tax Invoice is a report action of its own. Odoo's native invoice print is
