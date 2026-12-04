@@ -32,8 +32,13 @@ BUCKETS = [
 class ResPartner(models.Model):
     _inherit = 'res.partner'
 
-    def _fm_statement_lines(self, as_of, companies):
-        """Open receivable items of this customer as of ``as_of``."""
+    def _fm_statement_lines(self, as_of, companies, with_credits=False):
+        """Open receivable items of this customer as of ``as_of``.
+
+        By default only outstanding invoices (and other debits): the client's
+        old "Open Statement" listed exactly those, and its total is what
+        Odoo's Open Items report shows. Unapplied payments and credit notes
+        are added only when asked for."""
         self.ensure_one()
         partner = self.commercial_partner_id
         Line = self.env['account.move.line'].sudo()
@@ -42,7 +47,7 @@ class ResPartner(models.Model):
             ('account_id.account_type', '=', 'asset_receivable'),
             ('parent_state', '=', 'posted'),
             ('reconciled', '=', False),
-            ('amount_residual', '!=', 0),
+            ('amount_residual', '>' if not with_credits else '!=', 0),
             ('company_id', 'in', companies.ids),
             ('date', '<=', as_of),
         ], order='company_id, date, move_name, id')
@@ -72,7 +77,6 @@ class ResPartner(models.Model):
                 balance += r['residual']
                 r['balance'] = balance
                 if r['residual'] < 0:
-                    ageing['current'] += r['residual']
                     continue
                 for key, _label, lo, hi in BUCKETS:
                     if (lo is None and r['days'] <= 0) or \
@@ -103,7 +107,7 @@ class ReportCustomerStatement(models.AbstractModel):
         companies = self.env.companies
         docs = []
         for partner in partners:
-            blocks = partner._fm_statement_lines(as_of, companies)
+            blocks = partner._fm_statement_lines(as_of, companies, bool(data.get('with_credits')))
             if not blocks and not data.get('skip_empty'):
                 blocks = [{'company': self.env.company.sudo(), 'rows': [], 'total': 0.0, 'overdue': 0.0,
                            'credits': 0.0, 'ageing': [(label, 0.0) for _k, label, *_ in BUCKETS],
@@ -115,5 +119,6 @@ class ReportCustomerStatement(models.AbstractModel):
             'doc_model': 'res.partner',
             'docs': docs,
             'as_of': as_of,
+            'with_credits': bool(data.get('with_credits')),
             'dfmt': lambda d: d.strftime('%d/%m/%Y') if d else '',
         }

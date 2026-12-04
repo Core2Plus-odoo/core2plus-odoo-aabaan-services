@@ -9,12 +9,12 @@
          credits. Bound to the Print menu on customers; the wizard picks the
          date and several customers at once. -->
     <record id="action_report_fm_customer_statement" model="ir.actions.report">
-        <field name="name">Customer Statement</field>
+        <field name="name">Open Statement</field>
         <field name="model">res.partner</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">fm_documents.report_fm_customer_statement</field>
         <field name="report_file">fm_documents.report_fm_customer_statement</field>
-        <field name="print_report_name">'Statement - %s' % (object.commercial_partner_id.name or '')</field>
+        <field name="print_report_name">'Open Statement - %s' % (object.commercial_partner_id.name or '')</field>
         <field name="binding_model_id" ref="base.model_res_partner"/>
         <field name="binding_type">report</field>
         <field name="paperformat_id" ref="paperformat_fm_tax_invoice"/>
@@ -22,7 +22,7 @@
     <function model="ir.actions.report" name="_fm_tax_invoice_own_design"/>
 
     <record id="action_fm_customer_statement_wizard" model="ir.actions.act_window">
-        <field name="name">Customer Statement (pick date)</field>
+        <field name="name">Open Statement (pick date)</field>
         <field name="res_model">fm.customer.statement.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
@@ -34,15 +34,16 @@
         <field name="name">fm.customer.statement.wizard.form</field>
         <field name="model">fm.customer.statement.wizard</field>
         <field name="arch" type="xml">
-            <form string="Customer Statement">
+            <form string="Open Statement">
                 <group>
                     <field name="as_of"/>
                     <field name="partner_ids" widget="many2many_tags"/>
                     <field name="skip_empty"/>
+                    <field name="with_credits"/>
                 </group>
                 <p class="text-muted">
-                    Lists only what each customer still owes as of the date: unpaid invoices and open
-                    credits, with a running balance and an ageing summary. Invoices dated after the
+                    Lists only the invoices each customer still owes as of the date, with a running
+                    balance and an ageing summary, like the old Open Statement. Invoices dated after the
                     statement date are left out.
                 </p>
                 <footer>
@@ -90,7 +91,7 @@
                     <tr>
                         <td style="width:45%;"/>
                         <td style="vertical-align:bottom; text-align:right; background:#ffffff; border-top-left-radius:22px; padding:6px 9mm 0 0;">
-                            <span style="color:#af7253; font-size:28px; font-weight:500; line-height:1.2;">Statement of Account</span>
+                            <span style="color:#af7253; font-size:28px; font-weight:500; line-height:1.2;">Open Statement</span>
                             <div style="color:#af7253; font-size:15px;">كشف حساب</div>
                         </td>
                     </tr>
@@ -160,7 +161,7 @@
                         </td>
                         <td style="vertical-align:top;">
                             <table class="fm-plain" style="width:100%;">
-                                <tr t-if="doc['credits']"><td style="padding:3px 0;">Open credits</td><td style="text-align:right;" t-esc="money(doc['credits'])"/></tr>
+                                <tr t-if="with_credits and doc['credits']"><td style="padding:3px 0;">Unapplied payments / credits</td><td style="text-align:right;" t-esc="money(doc['credits'])"/></tr>
                                 <tr><td style="padding:3px 0;">Of which overdue</td><td style="text-align:right; color:#b91c1c;" t-esc="money(doc['overdue'])"/></tr>
                                 <tr t-attf-style="background:{{brand}}; color:#ffffff; font-weight:700;">
                                     <td style="padding:7px 8px;">Total due (<t t-esc="cur.name"/>)</td>
@@ -174,7 +175,7 @@
                 <div style="margin-top:18px; font-size:12px; color:#374151; page-break-inside:avoid;">
                     <t t-set="bank" t-value="company.bank_ids[:1]"/>
                     <div t-if="bank">Please pay to <b t-esc="bank.bank_id.name or ''"/> · Account <b t-esc="bank.acc_number"/><t t-if="'iban' in bank._fields and bank.iban"> · IBAN <b t-esc="bank.iban"/></t>, quoting the invoice numbers.</div>
-                    <div style="margin-top:6px; color:#6b7280;">This statement lists open items only. If your records differ, please contact us within 15 days of the statement date.</div>
+                    <div style="margin-top:6px; color:#6b7280;">This statement lists outstanding invoices only<t t-if="with_credits"> and unapplied payments and credits</t>. If your records differ, please contact us within 15 days of the statement date.</div>
                 </div>
             </div>
         </div>
