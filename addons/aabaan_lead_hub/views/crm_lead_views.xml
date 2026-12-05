@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Anchored on Aabaan Real Estate's own page, not on the standard form. -->
+    <record id="crm_lead_view_form_hub" model="ir.ui.view">
+        <field name="name">crm.lead.form.lead.hub</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="aabaan_real_estate.crm_lead_view_form_re"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='re_unit_id']" position="after">
+                <field name="hub_channel_id" readonly="1" invisible="not hub_channel_id"/>
+                <field name="hub_external_ref" readonly="1" invisible="not hub_external_ref"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

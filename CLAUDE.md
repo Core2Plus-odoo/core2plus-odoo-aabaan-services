@@ -149,6 +149,20 @@ creating a new one.
     (enquiries in; token in `aabaan_real_estate.lead_token`). The feed uses
     common UAE portal fields; map to each portal's exact spec when the
     account is connected. Installed from Apps, not auto-installed.
+10d. `aabaan_lead_hub` — **Lead Hub**, an extension of `aabaan_real_estate`
+    (not a second CRM): one channel per lead source (Bayut, Dubizzle,
+    Property Finder, Google Ads, Facebook/Instagram Lead Ads, Messenger,
+    Instagram Direct, WhatsApp), each with its own secret address
+    `/lead-hub/<token>` and an on/off switch. Every call is checked
+    (Meta HMAC, Google key, portal shared key), stored as a
+    `lead.hub.event` first, then turned into a `crm.lead` in the channel's
+    company; the same source reference never makes two leads, failures are
+    retried by cron, payloads are erased after 90 days. Roles: Integration
+    Administrator, Monitoring User, Read-only Auditor (Real Estate Agent /
+    Manager cover the sales side). Nothing is sent back to customers.
+    Meta lead retrieval needs the system parameter
+    `aabaan_lead_hub.graph_version`. Not auto-installed; **written without
+    a running Odoo — first install on a dev build may need fixes.**
 11. `fm_aabaan_config` — **seed data**: branches, service categories, UAE
     compliance regimes, service products. Makes the platform Aabaan-ready.
 12. `fm_portal` — **the customer portal** (`/my`). Invoices + online payment
