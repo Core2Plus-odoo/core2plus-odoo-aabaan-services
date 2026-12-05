@@ -1,0 +1,27 @@
+// Lead Hub: channel cards and the setup guide, in the Aabaan Real Estate colours.
+$hub-ink: #17171a;
+$hub-orange: #ef7d25;
+$hub-navy: #1e2d53;
+
+.o_lead_hub_kanban {
+    .o_kanban_record {
+        border-radius: 14px;
+        border: 1px solid #eceef3;
+        box-shadow: 0 2px 10px rgba(23, 23, 26, .06);
+        transition: transform .15s ease, box-shadow .15s ease;
+        &:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(23, 23, 26, .12); }
+        aside img { border-radius: 16px; }
+    }
+}
+
+.o_lead_hub_guide {
+    max-width: 860px;
+    .lead { font-size: 1.05rem; color: $hub-ink; }
+    h4 {
+        color: $hub-navy;
+        font-weight: 600;
+        padding-left: .6rem;
+        border-left: 3px solid $hub-orange;
+    }
+    li { margin-bottom: .25rem; }
+}

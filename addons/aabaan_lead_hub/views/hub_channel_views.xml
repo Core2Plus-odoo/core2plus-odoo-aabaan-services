@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One card per lead source: logo, status, what is missing, what came in. -->
+    <record id="hub_channel_view_kanban" model="ir.ui.view">
+        <field name="name">lead.hub.channel.kanban</field>
+        <field name="model">lead.hub.channel</field>
+        <field name="arch" type="xml">
+            <kanban class="o_lead_hub_kanban" quick_create="false" group_create="false"
+                    records_draggable="false">
+                <field name="failed_count"/>
+                <field name="setup_state"/>
+                <templates>
+                    <t t-name="card" class="flex-row">
+                        <aside>
+                            <field name="logo" widget="image" class="mb-0 o_image_64_max" alt="Channel"/>
+                        </aside>
+                        <main class="ms-2">
+                            <field name="name" class="mb-0 fw-bold fs-4"/>
+                            <field name="category" class="fs-6 text-muted"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   class="fs-6 text-muted"/>
+                            <div class="d-flex mt-1">
+                                <field name="setup_state" widget="label_selection"
+                                       options="{'classes': {'todo': 'warning', 'ready': 'info', 'waiting': 'info', 'live': 'success', 'error': 'danger'}}"/>
+                            </div>
+                            <field name="setup_hint" class="text-muted small mt-1"/>
+                            <footer class="pt-1">
+                                <div class="d-flex text-muted small">
+                                    <span class="me-3" title="Leads created">
+                                        <i class="fa fa-user-plus me-1" title="Leads"/>
+                                        <field name="lead_count"/>
+                                    </span>
+                                    <span title="Calls received">
+                                        <i class="fa fa-inbox me-1" title="Events"/>
+                                        <field name="event_count"/>
+                                    </span>
+                                </div>
+                                <span t-if="record.failed_count.raw_value > 0"
+                                      class="badge text-bg-danger ms-auto">
+                                    <field name="failed_count"/> failed
+                                </span>
+                            </footer>
+                        </main>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="hub_channel_view_list" model="ir.ui.view">
+        <field name="name">lead.hub.channel.list</field>
+        <field name="model">lead.hub.channel</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="category"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="setup_state" widget="badge"
+                       decoration-success="setup_state == 'live'"
+                       decoration-info="setup_state in ('ready', 'waiting')"
+                       decoration-warning="setup_state == 'todo'"
+                       decoration-danger="setup_state == 'error'"/>
+                <field name="setup_hint" optional="show"/>
+                <field name="lead_count"/>
+                <field name="event_count"/>
+                <field name="failed_count"/>
+                <field name="last_event_at"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hub_channel_view_form" model="ir.ui.view">
+        <field name="name">lead.hub.channel.form</field>
+        <field name="model">lead.hub.channel</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="enabled" invisible="1"/>
+                <field name="category" invisible="1"/>
+                <field name="failed_count" invisible="1"/>
+                <header>
+                    <button name="action_switch_on" type="object" string="Switch on" class="btn-primary"
+                            invisible="enabled or not id" groups="aabaan_lead_hub.group_hub_admin"/>
+                    <button name="action_switch_off" type="object" string="Switch off"
+                            invisible="not enabled" groups="aabaan_lead_hub.group_hub_admin"
+                            confirm="The source will be refused until the channel is switched on again. Calls made in the meantime are not kept."/>
+                    <button name="action_regenerate_token" type="object" string="New address"
+                            invisible="not id" groups="aabaan_lead_hub.group_hub_admin"
+                            confirm="The old address stops working at once. Give the source the new one."/>
+                    <field name="setup_state" widget="statusbar" statusbar_visible="todo,ready,waiting,live"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_leads" type="object" class="oe_stat_button" icon="fa-user-plus"
+                                groups="sales_team.group_sale_salesman">
+                            <field name="lead_count" widget="statinfo" string="Leads"/>
+                        </button>
+                        <button name="action_open_events" type="object" class="oe_stat_button" icon="fa-inbox">
+                            <field name="event_count" widget="statinfo" string="Events"/>
+                        </button>
+                        <button name="action_open_failed" type="object" class="oe_stat_button text-danger"
+                                icon="fa-exclamation-triangle" invisible="failed_count == 0">
+                            <field name="failed_count" widget="statinfo" string="Failed"/>
+                        </button>
+                    </div>
+                    <field name="logo" widget="image" class="oe_avatar"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Channel name"/></h1>
+                        <div class="text-muted" invisible="setup_state == 'error'">
+                            <field name="setup_hint"/>
+                        </div>
+                        <div class="text-danger" invisible="setup_state != 'error'">
+                            <i class="fa fa-exclamation-triangle me-1" title="Problem"/>
+                            <field name="setup_hint"/>
+                        </div>
+                    </div>
+                    <group>
+                        <group string="Source">
+                            <field name="code" readonly="id"/>
+                            <field name="account_ref"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Where the leads go">
+                            <field name="source_id"/>
+                            <field name="team_id"/>
+                            <field name="user_id"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="What this source needs" name="guide">
+                            <field name="guide_html" nolabel="1" readonly="1"/>
+                        </page>
+                        <page string="Connection" name="connection" groups="aabaan_lead_hub.group_hub_admin">
+                            <group string="Address to give the source">
+                                <field name="webhook_url" widget="CopyClipboardChar" readonly="1"/>
+                            </group>
+                            <group>
+                                <group string="Keys">
+                                    <field name="api_key" password="True"
+                                           invisible="category == 'messaging' or code == 'facebook_leads'"/>
+                                    <field name="api_secret" password="True"
+                                           invisible="category == 'portal' or code == 'google_ads'"/>
+                                    <field name="verify_token"
+                                           invisible="category == 'portal' or code == 'google_ads'"/>
+                                    <field name="access_token" password="True"
+                                           invisible="code != 'facebook_leads'"/>
+                                </group>
+                                <group string="Lead fields sent by the portal" invisible="category != 'portal'">
+                                    <field name="leads_json_path"/>
+                                    <field name="field_mapping" placeholder='{"name": "sender.name", "phone": ["mobile", "contacts.0.value"], "property_ref": "listing.reference"}'/>
+                                </group>
+                            </group>
+                            <group string="Property Finder's own API" invisible="code != 'property_finder'">
+                                <group>
+                                    <field name="source_api_key" string="API key" password="True"/>
+                                    <field name="source_api_secret" string="API secret" password="True"/>
+                                    <field name="source_subscribed_at"/>
+                                </group>
+                                <group>
+                                    <div colspan="2">
+                                        <button name="action_pf_test" type="object" class="btn-secondary me-2"
+                                                string="Test the key"/>
+                                        <button name="action_pf_subscribe" type="object" class="btn-primary"
+                                                string="Subscribe at Property Finder" invisible="not enabled"
+                                                confirm="Property Finder will send new, assigned and changed leads to this channel's address from now on."/>
+                                        <div class="text-muted small mt-2">
+                                            The test signs in, reads one lead and lists the names Property Finder
+                                            uses. It changes nothing there. Subscribing registers this channel's
+                                            address, and the answer is kept in the log below.
+                                        </div>
+                                    </div>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Activity" name="activity">
+                            <group>
+                                <group>
+                                    <field name="last_event_at"/>
+                                </group>
+                                <group>
+                                    <field name="last_error"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hub_channel_view_search" model="ir.ui.view">
+        <field name="name">lead.hub.channel.search</field>
+        <field name="model">lead.hub.channel</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="on" string="Switched on" domain="[('enabled', '=', True)]"/>
+                <filter name="off" string="Switched off" domain="[('enabled', '=', False)]"/>
+                <separator/>
+                <filter name="attention" string="Needs attention" domain="[('setup_state', '=', 'error')]"/>
+                <filter name="todo" string="Needs setup" domain="[('setup_state', '=', 'todo')]"/>
+                <filter name="g_category" string="Type" context="{'group_by': 'category'}"/>
+                <filter name="g_state" string="Status" context="{'group_by': 'setup_state'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hub_channel" model="ir.actions.act_window">
+        <field name="name">Channels</field>
+        <field name="res_model">lead.hub.channel</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No channels yet</p>
+            <p>Use Lead Hub → Add standard channels to create one channel for each lead
+               source. Every channel starts switched off and shows what it still needs.</p>
+            <p>The channels belong to one company, and so do their leads: the real-estate
+               team's company, or the company you are working in when that team has none.</p>
+        </field>
+    </record>
+
+    <!-- Creates the channels the company does not have yet. Safe to run again. -->
+    <record id="action_hub_add_standard" model="ir.actions.server">
+        <field name="name">Add standard channels</field>
+        <field name="model_id" ref="model_lead_hub_channel"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_add_standard_channels()</field>
+    </record>
+</odoo>
