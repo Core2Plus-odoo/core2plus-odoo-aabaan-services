@@ -127,12 +127,17 @@
                             <td t-if="'subtotal' in cols" t-att-style="td + 'text-align:right;'"
                                 t-out="o._fm_client_money(line.price_subtotal)"/>
                             <td t-if="'summary' in cols" t-att-style="td + 'padding:2px 6px;'">
-                                <t t-set="sc" t-value="'padding:5px 0;border:none;border-bottom:1px dashed #d9d9d9;'"/>
-                                <table style="width:100%;border-collapse:collapse;border:none;">
-                                    <tr><td t-att-style="sc">Total Units<t t-out="year"/></td><td t-att-style="sc + 'text-align:right;'" t-out="'%g' % line.product_uom_qty"/></tr>
-                                    <tr><td t-att-style="sc">Subtotal<t t-out="year"/></td><td t-att-style="sc + 'text-align:right;'" t-out="o._fm_client_money(line.price_subtotal)"/></tr>
-                                    <tr><td t-att-style="sc">Tax</td><td t-att-style="sc + 'text-align:right;'" t-out="o._fm_client_money(line.price_tax)"/></tr>
-                                    <tr><td t-att-style="sc">Grand Total</td><td t-att-style="sc + 'text-align:right;'" t-out="o._fm_client_money(line.price_total)"/></tr>
+                                <!-- No outer border on this box: wkhtmltopdf drew Bootstrap's black
+                                     row border around a collapsed nested table. Separate
+                                     borders plus white border colours keep only the dashed
+                                     line under each row. -->
+                                <t t-set="sc" t-value="'padding:5px 0;border:0 none #fff;border-bottom:1px dashed #d9d9d9;'"/>
+                                <t t-set="sr" t-value="'border:0 none #fff;'"/>
+                                <table class="o_ignore_layout_styling" style="width:100%;border-collapse:separate;border-spacing:0;border:0 none #fff;">
+                                    <tr t-att-style="sr"><td t-att-style="sc">Total Units<t t-out="year"/></td><td t-att-style="sc + 'text-align:right;'" t-out="'%g' % line.product_uom_qty"/></tr>
+                                    <tr t-att-style="sr"><td t-att-style="sc">Subtotal<t t-out="year"/></td><td t-att-style="sc + 'text-align:right;'" t-out="o._fm_client_money(line.price_subtotal)"/></tr>
+                                    <tr t-att-style="sr"><td t-att-style="sc">Tax</td><td t-att-style="sc + 'text-align:right;'" t-out="o._fm_client_money(line.price_tax)"/></tr>
+                                    <tr t-att-style="sr"><td t-att-style="sc">Grand Total</td><td t-att-style="sc + 'text-align:right;'" t-out="o._fm_client_money(line.price_total)"/></tr>
                                 </table>
                             </td>
                         </t>
