@@ -9,6 +9,7 @@ import requests
 from markupsafe import Markup
 
 from odoo import api, fields, models, tools
+from odoo.fields import Domain
 from odoo.exceptions import UserError
 
 from ..tools import parsers
@@ -161,15 +162,20 @@ class HubEvent(models.Model):
                 return found, 'processed'
         same_person = []
         if parsed.get('phone'):
-            same_person.append(('phone', '=', parsed['phone']))
+            # phone_sanitized as well: once an agent edits the number, Odoo
+            # reformats "phone" with spaces and only the sanitized copy still
+            # equals what the source sends.
+            same_person.append(Domain('phone_sanitized', '=', parsed['phone'])
+                               | Domain('phone', '=', parsed['phone']))
         if parsed.get('email'):
-            same_person.append(('email_from', '=ilike', parsed['email']))
+            email = tools.email_normalize(parsed['email']) or parsed['email'].strip().lower()
+            same_person.append(Domain('email_normalized', '=', email))
         if same_person:
             # Open = active and not won. A lead that has no stage at all is open too:
             # without that branch it is never matched and the person gets a second lead.
-            domain = [('company_id', '=', company.id), ('active', '=', True),
-                      '|', ('stage_id', '=', False), ('stage_id.is_won', '=', False),
-                      ] + ['|'] * (len(same_person) - 1) + same_person
+            domain = (Domain('company_id', '=', company.id) & Domain('active', '=', True)
+                      & (Domain('stage_id', '=', False) | Domain('stage_id.is_won', '=', False))
+                      & Domain.OR(same_person))
             found = Lead.search(domain, limit=1, order='id desc')
             if found:
                 found.message_post(body=Markup('<b>Repeat enquiry from %s</b><br/>%s') % (

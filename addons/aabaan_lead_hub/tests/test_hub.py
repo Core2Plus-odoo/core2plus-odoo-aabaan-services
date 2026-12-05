@@ -169,6 +169,22 @@ class TestLeadHub(HubCase, TransactionCase):
         ev = self.Event.search([('external_id', '=', self._ref(4))])
         self.assertEqual(ev.state, 'duplicate')
 
+    def test_repeat_person_is_recognised_after_the_number_was_reformatted(self):
+        """Odoo reformats a phone number the moment an agent edits it, so the
+        stored text no longer equals what the source sends. The email is
+        matched whatever its case."""
+        self.Event._ingest(self.bayut, [(self._ref(7), 'lead', self._parsed(self._ref(7), email=''))])
+        lead = self._leads(self.bayut)
+        spaced = '%s %s %s %s' % (self.phone[:4], self.phone[4:6], self.phone[6:9], self.phone[9:])
+        lead.phone = spaced
+        if lead.phone_sanitized == self.phone:  # needs the phonenumbers library, as on Odoo.sh
+            self.Event._ingest(self.bayut, [(self._ref(8), 'lead', self._parsed(self._ref(8), email=''))])
+            self.assertEqual(len(self._leads(self.bayut)), 1, 'matched on the sanitized number')
+        lead.write({'phone': False, 'email_from': '%s@Example.com' % self.tag})
+        self.Event._ingest(self.bayut, [(self._ref(9), 'lead', self._parsed(
+            self._ref(9), phone='', email='%s@EXAMPLE.com' % self.tag.upper()))])
+        self.assertEqual(len(self._leads(self.bayut)), 1, 'matched on the email')
+
     def test_repeat_person_joins_a_lead_that_has_no_stage(self):
         """A lead without a stage is open. Leaving it out of the search gave
         the same person a second lead."""
@@ -281,7 +297,7 @@ class TestLeadHub(HubCase, TransactionCase):
 
     # --------------------------------------------------------------- companies
     def test_other_company_cannot_see_channels_or_events(self):
-        self.Event._ingest(self.bayut, [(self._ref(9), 'lead', self._parsed(self._ref(9)))])
+        self.Event._ingest(self.bayut, [(self._ref(10), 'lead', self._parsed(self._ref(10)))])
         Company = self.env['res.company']
         # Reuse a company when there is one: building a company on the full
         # Enterprise stack trips an attendance-overlap check in its calendar.
