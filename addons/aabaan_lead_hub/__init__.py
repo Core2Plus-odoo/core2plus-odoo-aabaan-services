@@ -16,4 +16,4 @@ def _post_init(env):
     # raised when Meta retires a version without touching the code.
     ICP = env['ir.config_parameter'].sudo()
     if not ICP.get_param('aabaan_lead_hub.graph_version'):
-        ICP.set_param('aabaan_lead_hub.graph_version', 'v26.0')
+        ICP.set_param('aabaan_lead_hub.graph_version', 'v27.0')

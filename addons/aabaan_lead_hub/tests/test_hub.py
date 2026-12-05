@@ -8,14 +8,20 @@ from unittest.mock import patch
 
 import requests
 
-from odoo.exceptions import AccessError, UserError
+from odoo import fields
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import HttpCase, TransactionCase, tagged
 from odoo.tools import mute_logger
+from odoo.tools.misc import file_open
 
 from ..models.hub_channel import CODES
 
 GET = 'odoo.addons.aabaan_lead_hub.models.hub_event.requests.get'
+REQUEST = 'odoo.addons.aabaan_lead_hub.models.hub_channel.requests.request'
 EVENT_LOG = 'odoo.addons.aabaan_lead_hub.models.hub_event'
+PF_SECRET = 'pf-webhook-secret'
+PF_MAPPING = json.dumps({'name': 'sender.name', 'phone': 'sender.contacts.0.value',
+                         'property_ref': 'listing.reference'})
 
 
 def _page(leadgen=None, message=None, sender='9'):
@@ -60,6 +66,19 @@ class HubCase:
             ch = Channel.create({'code': code, 'company_id': company.id})
         ch.write(dict({'last_event_at': False, 'last_error': False}, **vals))
         return ch
+
+    def _pf(self, **vals):
+        """The Property Finder channel, as it is before anything is entered."""
+        return self._channel('property_finder', **dict({
+            'api_key': PF_SECRET, 'enabled': True, 'field_mapping': False, 'leads_json_path': False,
+            'source_api_key': False, 'source_api_secret': False, 'source_subscribed_at': False}, **vals))
+
+    def _pf_event(self, kind, lead_id, **entity):
+        """A lead as Property Finder's Enterprise API sends it: wrapped in an event."""
+        return {'id': 'lead-%s-%s' % (kind, lead_id), 'type': 'lead.%s' % kind,
+                'timestamp': '2026-12-05T10:00:00Z',
+                'entity': dict({'type': 'lead', 'id': lead_id, 'sender': {
+                    'name': 'Mona', 'contacts': [{'type': 'phone', 'value': self.phone}]}}, **entity)}
 
     def _ref(self, n):
         return '%s-%s' % (self.tag, n)
@@ -197,8 +216,25 @@ class TestLeadHub(HubCase, TransactionCase):
         ch = self._channel('google_ads', api_key='g', enabled=True)
         self.Event._ingest(ch, ch._split_events({'is_test': True, 'lead_id': self.tag, 'google_key': 'g'}))
         ev = self.Event.search([('channel_id', '=', ch.id), ('external_id', '=', 'gads:test:%s' % self.tag)])
-        self.assertEqual(ev.state, 'ignored')
+        self.assertEqual((ev.state, ev.data), ('ignored', '{}'))
+        self.assertIn('Test lead', ev.error, 'the event says why nothing was done with it')
         self.assertFalse(ev.lead_id)
+
+    def test_google_lead_carries_what_the_form_asked(self):
+        """Google's own test leads spell the key Google_key. The community and
+        the bedrooms asked on a real-estate form go to the lead's requirements."""
+        ch = self._channel('google_ads', api_key='g', enabled=True)
+        payload = {'lead_id': self.tag, 'Google_key': 'g', 'lead_source': 'LEAD_FORM', 'user_column_data': [
+            {'column_id': 'FULL_NAME', 'string_value': 'Sara Ali'},
+            {'column_id': 'PHONE_NUMBER', 'string_value': self.phone},
+            {'column_id': 'PROPERTY_COMMUNITY', 'string_value': 'Dubai Marina'},
+            {'column_id': 'NUMBER_OF_BEDROOMS', 'string_value': '2'}]}
+        self.assertTrue(ch._authenticate(b'', {}, payload))
+        self.assertFalse(ch._authenticate(b'', {}, dict(payload, Google_key='x')))
+        self.Event._ingest(ch, ch._split_events(payload))
+        lead = self._leads(ch)
+        self.assertEqual((lead.contact_name, lead.re_areas, lead.re_bedrooms, lead.re_portal),
+                         ('Sara Ali', 'Dubai Marina', 2, 'google'))
 
     def test_whatsapp_sender_without_phone_still_gets_one_lead(self):
         wa = self._channel('whatsapp', api_secret='s', verify_token='v', enabled=True)
@@ -206,7 +242,7 @@ class TestLeadHub(HubCase, TransactionCase):
         def call(msg_id, text):
             return {'object': 'whatsapp_business_account', 'entry': [{'changes': [{
                 'field': 'messages', 'value': {
-                    'contacts': [{'user_id': who, 'username': 'omar.k', 'profile': {'name': 'Omar'}}],
+                    'contacts': [{'user_id': who, 'profile': {'name': 'Omar', 'username': 'omar.k'}}],
                     'messages': [{'from_user_id': who, 'id': msg_id, 'type': 'text',
                                   'text': {'body': text}}]}}]}]}
 
@@ -219,7 +255,198 @@ class TestLeadHub(HubCase, TransactionCase):
         self.assertFalse(lead.phone)
         self.assertEqual(lead.hub_thread_key, who)
 
+    # --------------------------------------------------------------- portals
+    def test_portal_lead_the_hub_cannot_read_waits_for_the_mapping(self):
+        """No portal publishes its field names. A lead under names the hub does
+        not know must not become an empty lead, and must not be lost either."""
+        row = {'leadId': self.tag, 'enquirer': {'fullName': 'Ravi', 'mobile': self.phone}, 'text': 'Call me'}
+        with mute_logger(EVENT_LOG):
+            self.assertEqual(self.Event._ingest(self.bayut, self.bayut._split_events(row)), 1)
+        ev = self.Event.search([('channel_id', '=', self.bayut.id), ('state', '=', 'failed')])
+        self.assertEqual(len(ev), 1)
+        self.assertIn('field mapping', ev.error)
+        self.assertIn('fullName', ev.data, 'what the portal sent is kept, to set the mapping from')
+        self.assertFalse(ev.lead_id)
+        self.assertEqual(self.bayut.setup_state, 'error')
+        self.bayut.field_mapping = json.dumps({
+            'external_ref': 'leadId', 'name': 'enquirer.fullName',
+            'phone': ['enquirer.phone', 'enquirer.mobile'], 'message': 'text'})
+        ev.action_retry()
+        self.assertEqual(ev.state, 'processed')
+        self.assertEqual((ev.lead_id.contact_name, ev.lead_id.phone, ev.lead_id.hub_external_ref),
+                         ('Ravi', self.phone, 'bayut:%s' % self.tag))
+        self.assertEqual(self.bayut.setup_state, 'live')
+
+    def test_property_finder_call_is_checked_by_its_signature(self):
+        pf = self._pf()
+        body = json.dumps(self._pf_event('created', self.tag)).encode()
+        good = hmac.new(PF_SECRET.encode(), body, hashlib.sha256).hexdigest()
+        self.assertTrue(pf._authenticate(body, {'X-Signature': good}, {}))
+        self.assertFalse(pf._authenticate(body + b' ', {'X-Signature': good}, {}), 'the body was changed')
+        self.assertFalse(pf._authenticate(body, {'X-Signature': good[::-1]}, {}))
+        self.assertFalse(pf._authenticate(body, {}, {}), 'a secret is set, so an unsigned call is refused')
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            pf.api_key = 'x' * 33  # Property Finder takes 32 characters at most
+
+    def test_property_finder_events_for_one_lead_make_one_lead(self):
+        """A project lead never sends lead.created, so all three events are
+        taken, and the lead number keeps them to one lead."""
+        pf = self._pf(field_mapping=PF_MAPPING)
+        ref = 'property_finder:%s' % self.tag
+        self.assertEqual(self.Event._ingest(pf, pf._split_events(self._pf_event('assigned', self.tag))), 1)
+        self.assertEqual(self.Event._ingest(pf, pf._split_events(self._pf_event('updated', self.tag))), 0)
+        self.assertEqual(self.Event._ingest(pf, pf._split_events(self._pf_event('created', self.tag))), 0)
+        lead = self._leads(pf)
+        self.assertEqual(len(lead), 1)
+        self.assertEqual((lead.contact_name, lead.phone, lead.re_portal, lead.hub_external_ref),
+                         ('Mona', self.phone, 'propertyfinder', ref))
+        ev = self.Event.search([('channel_id', '=', pf.id), ('external_id', '=', ref)])
+        self.assertEqual((ev.state, json.loads(ev.data)['event']), ('processed', 'lead.assigned'))
+        # Property Finder sends other events to the same address
+        other = {'id': 'listing-published-%s' % self.tag, 'type': 'listing.published',
+                 'timestamp': '2026-12-05T10:00:00Z', 'entity': {'type': 'listing', 'id': 1}}
+        self.Event._ingest(pf, pf._split_events(other))
+        ev = self.Event.search([('channel_id', '=', pf.id),
+                                ('external_id', '=', 'property_finder:event:listing-published-%s' % self.tag)])
+        self.assertEqual((ev.state, ev.data), ('ignored', '{}'))
+        self.assertIn('listing.published', ev.error)
+
+    def test_property_finder_key_is_tested_without_keeping_a_lead(self):
+        pf = self._pf(source_api_key='abcde.KEY', source_api_secret='SECRET-1', enabled=False)
+        self.assertEqual(pf.setup_hint, 'Test the key, then switch on and subscribe')
+        calls = []
+
+        def answer(method, url, json=None, params=None, headers=None, timeout=None):
+            calls.append((method, url, json, params, headers))
+            if url.endswith('/v1/auth/token'):
+                return _Answer(200, {'accessToken': 'JWT-1', 'expiresIn': 1800})
+            return _Answer(200, {'pagination': {'page': 1}, 'data': [{'id': 9, 'sender': {
+                'name': 'Private Person', 'contacts': [{'type': 'phone', 'value': '+971500000000'}]}}]})
+
+        with patch(REQUEST, answer):
+            first = pf.action_pf_test()
+        self.assertEqual(calls[0][:3], ('POST', 'https://atlas.propertyfinder.com/v1/auth/token',
+                                        {'apiKey': 'abcde.KEY', 'apiSecret': 'SECRET-1'}))
+        method, url, _json, params, headers = calls[1]
+        self.assertEqual((method, url, params), ('GET', 'https://atlas.propertyfinder.com/v1/leads',
+                                                 {'page': 1, 'perPage': 1}))
+        self.assertEqual(headers['Authorization'], 'Bearer JWT-1')
+        self.assertEqual(first['params']['type'], 'warning', 'no name or phone under the usual names')
+        self.assertIn('set the mapping', first['params']['message'])
+        note = str(pf.message_ids[0].body)
+        self.assertIn('sender.contacts.0.value', note, 'the names Property Finder uses are listed')
+        for private in ('Private Person', '+971500000000', 'SECRET-1', 'JWT-1'):
+            self.assertNotIn(private, note)
+        pf.field_mapping = PF_MAPPING
+        with patch(REQUEST, answer):
+            self.assertEqual(pf.action_pf_test()['params']['type'], 'success')
+        self.assertFalse(self.Event.search([('channel_id', '=', pf.id), ('external_id', 'like', ':9')]),
+                         'the test reads a lead and keeps nothing of it')
+        # a key that may sign in but not read leads
+        with patch(REQUEST, lambda method, url, **kw: _Answer(200, {'accessToken': 'J'})
+                   if url.endswith('/token') else _Answer(403, {'detail': 'Insufficient scope'})):
+            refused = pf.action_pf_test()
+        self.assertEqual(refused['params']['type'], 'warning')
+        self.assertIn('leads:read', str(pf.message_ids[0].body))
+        with patch(REQUEST, lambda method, url, **kw: _Answer(401, {'detail': 'Invalid credentials'})), \
+                self.assertRaises(UserError):
+            pf.action_pf_test()
+        # the paging names come from Property Finder's other lists: if leads refuse them, ask without
+        asked = []
+
+        def strict(method, url, json=None, params=None, headers=None, timeout=None):
+            asked.append(params)
+            if url.endswith('/v1/auth/token'):
+                return _Answer(200, {'accessToken': 'JWT-1'})
+            return _Answer(400, {'detail': 'Unknown parameter'}) if params else _Answer(200, {'data': []})
+
+        with patch(REQUEST, strict):
+            empty = pf.action_pf_test()
+        self.assertEqual(asked, [None, {'page': 1, 'perPage': 1}, None])
+        self.assertEqual(empty['params']['type'], 'success')
+        self.assertIn('No lead came back', str(pf.message_ids[0].body))
+
+    def test_property_finder_subscription(self):
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('web.base.url', 'https://hub.example.com')
+        pf = self._pf(source_api_key='abcde.KEY', source_api_secret='SECRET-1', enabled=False)
+        pf.invalidate_recordset(['webhook_url'])
+        sent = []
+
+        def answer(method, url, json=None, params=None, headers=None, timeout=None):
+            if url.endswith('/v1/auth/token'):
+                return _Answer(200, {'accessToken': 'JWT-1', 'expiresIn': 1800})
+            sent.append((url, json, headers))
+            if json['eventId'] == 'lead.updated':
+                return _Answer(403, {'detail': 'Key abcde.KEY lacks the scope'})
+            return _Answer(201, {'id': 1})
+
+        with self.assertRaises(UserError), patch(REQUEST, answer):
+            pf.action_pf_subscribe()  # off: every call from Property Finder would be refused
+        pf.action_switch_on()
+        self.assertEqual(pf.setup_hint, 'Press "Subscribe at Property Finder"')
+        monitor = self._user('hub_monitor_pf', 'aabaan_lead_hub.group_hub_monitor', self.company)
+        with self.assertRaises(AccessError), patch(REQUEST, answer):
+            pf.with_user(monitor).action_pf_subscribe()
+        self.assertFalse(sent, 'nothing left the database so far')
+        with patch(REQUEST, answer):
+            result = pf.action_pf_subscribe()
+        self.assertEqual(result['params']['type'], 'warning', 'two of three')
+        self.assertEqual([json['eventId'] for _url, json, _h in sent],
+                         ['lead.created', 'lead.updated', 'lead.assigned'])
+        url, body, headers = sent[0]
+        self.assertEqual(url, 'https://atlas.propertyfinder.com/v1/webhooks')
+        self.assertEqual(body, {'eventId': 'lead.created', 'secret': PF_SECRET,
+                                'callbackUrl': 'https://hub.example.com/lead-hub/%s' % pf.token})
+        self.assertEqual(headers['Authorization'], 'Bearer JWT-1')
+        note = str(pf.message_ids[0].body)
+        self.assertIn('lead.updated: refused (HTTP 403)', note)
+        self.assertNotIn('abcde.KEY', note, 'a key of ours never reaches a log, even when the source repeats it')
+        self.assertTrue(pf.source_subscribed_at)
+        self.assertEqual(pf.setup_hint, 'Switched on. Nothing received yet.')
+        # Property Finder keeps the address and the secret it was given
+        pf.api_key = 'another-secret'
+        self.assertFalse(pf.source_subscribed_at)
+        pf.source_subscribed_at = fields.Datetime.now()
+        pf.action_regenerate_token()
+        self.assertFalse(pf.source_subscribed_at)
+        # a database that is not reachable over https cannot be registered
+        ICP.set_param('web.base.url', 'http://localhost:8069')
+        pf.invalidate_recordset(['webhook_url'])
+        with self.assertRaises(UserError), patch(REQUEST, answer):
+            pf.action_pf_subscribe()
+
+    def test_a_copy_of_the_database_is_cut_off_from_the_sources(self):
+        """Odoo runs data/neutralize.sql on a staging or development copy."""
+        fb = self._channel('facebook_leads', api_secret='s', verify_token='v',
+                           access_token='PAGE-TOKEN', enabled=True)
+        pf = self._pf(source_api_key='abcde.KEY', source_api_secret='SECRET-1',
+                      source_subscribed_at=fields.Datetime.now())
+        self.env.flush_all()
+        with file_open('aabaan_lead_hub/data/neutralize.sql') as f:
+            self.env.cr.execute(f.read())
+        self.env.invalidate_all()
+        self.assertFalse(self.env['lead.hub.channel'].search([('enabled', '=', True)]))
+        self.assertFalse(fb.access_token)
+        self.assertEqual(fb.setup_state, 'todo', 'it cannot be switched back on without a new token')
+        self.assertFalse(pf.source_api_key or pf.source_api_secret or pf.source_subscribed_at)
+        self.assertEqual(pf.setup_state, 'ready')
+        self.assertEqual((pf.api_key, bool(pf.token)), (PF_SECRET, True), 'what only checks incoming calls stays')
+
     # ------------------------------------------------------------------- Meta
+    def test_meta_call_signed_with_the_secret_of_another_meta_channel(self):
+        """An app that signs in with Instagram signs with its Instagram app
+        secret, whichever channel's address the call reaches."""
+        ms = self._channel('messenger', api_secret='meta-app-secret', verify_token='v', enabled=True)
+        ig = self._channel('instagram_dm', api_secret='instagram-app-secret', verify_token='v', enabled=True)
+        body = b'{"object":"instagram","entry":[]}'
+        signed = {'X-Hub-Signature-256': 'sha256=' + hmac.new(
+            b'instagram-app-secret', body, hashlib.sha256).hexdigest()}
+        self.assertTrue(ms._authenticate(body, signed, {}))
+        self.assertTrue(ig._authenticate(body, signed, {}))
+        ig.enabled = False
+        self.assertFalse(ms._authenticate(body, signed, {}), 'the secret of a channel that is off opens nothing')
+
     def test_lead_ad_is_read_from_meta_by_the_cron(self):
         fb = self._channel('facebook_leads', api_secret='s', verify_token='v',
                            access_token='PAGE-TOKEN', enabled=True)
@@ -339,6 +566,32 @@ class TestLeadHubAddress(HubCase, HttpCase):
         self.assertEqual((again.status_code, again.json()), (200, {'received': 0}), 'stored once')
         self.assertEqual(self.url_open('/lead-hub/%s' % bayut.token, data='{not json',
                                        headers={'Content-Type': 'application/json'}).status_code, 400)
+        ping = self._post(bayut, {}, headers={'X-Lead-Hub-Key': 'key-1'})
+        self.assertEqual((ping.status_code, ping.json()), (200, {'received': 0}), 'an empty call is a ping')
+
+    def test_property_finder_call(self):
+        pf = self._pf(field_mapping=PF_MAPPING)
+        body = json.dumps(self._pf_event('created', self.tag))
+        headers = {'Content-Type': 'application/json'}
+        base = '/lead-hub/%s' % pf.token
+        self.assertEqual(self.url_open(base, data=body, headers=headers).status_code, 403, 'unsigned')
+        signature = hmac.new(PF_SECRET.encode(), body.encode(), hashlib.sha256).hexdigest()
+        signed = self.url_open(base, data=body, headers=dict(headers, **{'X-Signature': signature}))
+        self.assertEqual((signed.status_code, signed.json()), (200, {'received': 1}))
+        lead = self.env['crm.lead'].search([('hub_external_ref', '=', 'property_finder:%s' % self.tag)])
+        self.assertEqual((lead.contact_name, lead.phone), ('Mona', self.phone))
+
+    def test_google_call_is_answered_with_an_empty_object(self):
+        """Google asks for 200 and {}. A refused call is never sent again."""
+        ch = self._channel('google_ads', api_key='g-key', enabled=True)
+        lead = {'lead_id': self.tag, 'Google_key': 'g-key', 'user_column_data': [
+            {'column_id': 'FULL_NAME', 'string_value': 'Sara'},
+            {'column_id': 'PHONE_NUMBER', 'string_value': self.phone}]}
+        self.assertEqual(self._post(ch, dict(lead, Google_key='nope')).status_code, 403)
+        answer = self._post(ch, lead)
+        self.assertEqual((answer.status_code, answer.json()), (200, {}))
+        created = self.env['crm.lead'].search([('hub_external_ref', '=', 'gads:%s' % self.tag)])
+        self.assertEqual((created.contact_name, created.phone), ('Sara', self.phone))
 
     def test_meta_handshake_and_signature(self):
         wa = self._channel('whatsapp', api_secret='app-secret', verify_token='vt-1', enabled=True)

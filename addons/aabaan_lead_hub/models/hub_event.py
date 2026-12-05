@@ -18,6 +18,10 @@ from .hub_channel import RE_PORTAL
 _logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
 GRAPH_VERSION_PARAM = 'aabaan_lead_hub.graph_version'
+# Optional: the fields to ask Meta for on a lead, comma-separated (for example
+# "created_time,id,ad_id,form_id,field_data,platform"). Empty: Meta's default.
+# Not set at install: an unknown field name makes Meta refuse the whole call.
+META_FIELDS_PARAM = 'aabaan_lead_hub.meta_lead_fields'
 RETENTION_PARAM = 'aabaan_lead_hub.payload_retention_days'
 # Kinds that call the source back. They are never processed inside the
 # source's own call: Meta expects its answer within seconds.
@@ -33,7 +37,7 @@ class HubEvent(models.Model):
     company_id = fields.Many2one(related='channel_id.company_id', store=True, index=True)
     kind = fields.Char(required=True)
     external_id = fields.Char('Source reference', index=True)
-    data = fields.Text(help='What the source sent, reduced to the fields the hub reads. Erased after the retention period.')
+    data = fields.Text(help='What the source sent. Erased after the retention period.')
     state = fields.Selection(
         [('received', 'Received'), ('processed', 'Processed'), ('duplicate', 'Duplicate'),
          ('ignored', 'Ignored'), ('failed', 'Failed')],
@@ -60,10 +64,13 @@ class HubEvent(models.Model):
         created = self.browse()
         for entry in entries:
             external_id, kind, data = entry[:3]
-            target, why_not = channel._route(entry[3] if len(entry) > 3 else None)
-            if why_not:
+            target, note = channel._route(entry[3] if len(entry) > 3 else None)
+            if note:
                 # Belongs to a channel that is off or missing: log that it came, keep nothing of it.
                 kind, data = 'ignored', {}
+            elif kind == 'ignored':
+                # Nothing to do with it (a test, an event that is not a lead): say why, keep nothing.
+                note, data = (data or {}).get('note'), {}
             raw = json.dumps(data, sort_keys=True)
             external_id = external_id or 'h:' + hashlib.sha1(raw.encode()).hexdigest()
             if self.search_count([('channel_id', '=', target.id), ('external_id', '=', external_id)]):
@@ -72,7 +79,7 @@ class HubEvent(models.Model):
                 with self.env.cr.savepoint():
                     created |= self.create({
                         'channel_id': target.id, 'kind': kind, 'external_id': external_id,
-                        'data': raw, 'error': why_not or False,
+                        'data': raw, 'error': note or False,
                         'state': 'ignored' if kind == 'ignored' else 'received'})
             except psycopg2.IntegrityError:
                 continue  # the same call arrived twice at once
@@ -110,6 +117,15 @@ class HubEvent(models.Model):
         data = json.loads(self.data or '{}')
         if self.kind == 'meta_fetch':
             data = self._fetch_meta_lead(data)
+        elif self.kind == 'portal_row':
+            ch = self.channel_id.sudo()
+            data = parsers.map_portal_row(data.get('row') or {}, ch._mapping(), ch.code)
+            if not (data['name'] or data['phone'] or data['email']):
+                # Better a failed event that can be retried than an empty lead.
+                raise UserError(
+                    'No name, phone or email was found under the names the hub looks for. '
+                    'Set the field mapping on the channel from the names in "What the source sent", '
+                    'then press Retry.')
         return self._upsert_lead(data)
 
     def _fetch_meta_lead(self, ids):
@@ -121,11 +137,13 @@ class HubEvent(models.Model):
         ch = self.channel_id.sudo()
         version = self.env['ir.config_parameter'].sudo().get_param(GRAPH_VERSION_PARAM)
         if not version:
-            raise UserError('Set the system parameter %s (the Graph API version in use, for example v26.0).' % GRAPH_VERSION_PARAM)
+            raise UserError('Set the system parameter %s (the Graph API version in use, for example v27.0).' % GRAPH_VERSION_PARAM)
         if not ch.access_token:
             raise UserError('%s has no Page access token, so the lead cannot be read from Meta.' % ch.name)
+        wanted = self.env['ir.config_parameter'].sudo().get_param(META_FIELDS_PARAM)
         try:
             resp = requests.get('https://graph.facebook.com/%s/%s' % (version, ids['leadgen_id']),
+                                params={'fields': wanted} if wanted else None,
                                 headers={'Authorization': 'Bearer %s' % ch.access_token}, timeout=15)
         except requests.RequestException as e:
             raise UserError('Meta could not be reached (%s).' % type(e).__name__)
@@ -212,6 +230,11 @@ class HubEvent(models.Model):
             'hub_external_ref': parsed.get('external_ref') or False,
             'hub_thread_key': parsed.get('thread_key') or False,
         }
+        # What the enquirer said they want (Google lead forms ask for it).
+        if parsed.get('areas'):
+            vals['re_areas'] = parsed['areas']
+        if parsed.get('bedrooms'):
+            vals['re_bedrooms'] = parsed['bedrooms']
         if unit:
             vals.update({
                 're_unit_type': unit.unit_type, 're_emirate': unit.emirate, 're_bedrooms': unit.bedrooms,

@@ -8,8 +8,9 @@ the event stays in the log and is retried, so the sender need not resend.
 
 One Meta app has a single address per object, so a call that reaches one
 Meta channel can carry events for another (Lead Ads and Messenger share the
-Page address). The channel that owns the address checks the signature; each
-event is then filed under the channel it belongs to.
+Page address). The call is accepted when it is signed with the secret of any
+Meta channel of the company that is switched on; each event is then filed
+under the channel it belongs to.
 """
 import hmac
 import json
@@ -51,4 +52,6 @@ class LeadHub(http.Controller):
         if not channel._authenticate(body, request.httprequest.headers, payload, params=kw):
             return _reply('forbidden', 403)
         stored = env['lead.hub.event']._ingest(channel, channel._split_events(payload))
-        return _reply(json.dumps({'received': stored}), content_type='application/json')
+        # Google asks for an empty JSON object; the others only read the status.
+        answer = {} if channel.code == 'google_ads' else {'received': stored}
+        return _reply(json.dumps(answer), content_type='application/json')

@@ -147,7 +147,28 @@
                                 </group>
                                 <group string="Lead fields sent by the portal" invisible="category != 'portal'">
                                     <field name="leads_json_path"/>
-                                    <field name="field_mapping" placeholder='{"external_ref": "id", "property_ref": "listing_reference"}'/>
+                                    <field name="field_mapping" placeholder='{"name": "sender.name", "phone": ["mobile", "contacts.0.value"], "property_ref": "listing.reference"}'/>
+                                </group>
+                            </group>
+                            <group string="Property Finder's own API" invisible="code != 'property_finder'">
+                                <group>
+                                    <field name="source_api_key" string="API key" password="True"/>
+                                    <field name="source_api_secret" string="API secret" password="True"/>
+                                    <field name="source_subscribed_at"/>
+                                </group>
+                                <group>
+                                    <div colspan="2">
+                                        <button name="action_pf_test" type="object" class="btn-secondary me-2"
+                                                string="Test the key"/>
+                                        <button name="action_pf_subscribe" type="object" class="btn-primary"
+                                                string="Subscribe at Property Finder" invisible="not enabled"
+                                                confirm="Property Finder will send new, assigned and changed leads to this channel's address from now on."/>
+                                        <div class="text-muted small mt-2">
+                                            The test signs in, reads one lead and lists the names Property Finder
+                                            uses. It changes nothing there. Subscribing registers this channel's
+                                            address, and the answer is kept in the log below.
+                                        </div>
+                                    </div>
                                 </group>
                             </group>
                         </page>

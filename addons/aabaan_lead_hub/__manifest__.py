@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Aabaan Lead Hub',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Sales/CRM',
     'summary': 'One inbound door for portal, ad and messaging leads, with an event log',
     'description': """
@@ -22,6 +22,13 @@ to give it, and what is still missing here.
 Each incoming call is stored as an event before anything else happens, so a
 failed lead can be retried and nothing is lost. A lead is never created twice
 for the same source reference. Everything belongs to one company.
+
+Every call is checked: Meta and Property Finder by their signature, Google by
+its key. Property Finder is the one source the hub registers its own address
+with: test the API key from the channel, then subscribe.
+
+A copy of the database (staging, a development build) is switched off and
+loses the keys that call a source, so it cannot act as the live one.
 
 Nothing is sent back to the customer automatically.
 """,

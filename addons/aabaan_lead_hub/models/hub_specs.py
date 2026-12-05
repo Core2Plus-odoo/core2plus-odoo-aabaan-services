@@ -7,55 +7,64 @@ can check itself.
 
 ``evidence`` says where the facts come from:
 
-* ``official``  the source's own documentation, read on 5 Dec 2026
-* ``vendor``    no public documentation from the source; the description
-                comes from CRM vendors' setup guides and has to be confirmed
-                in writing by the source before anything is built on it
+* ``official``  the source's own documentation
+* ``partial``   the source confirms the route exists and how to ask for it,
+                but publishes no technical detail
+* ``vendor``    nothing from the source itself; the description comes from
+                CRM vendors' setup guides and has to be confirmed in writing
+                by the source before anything is built on it
 
-Keep this file in step with the sources: when one of them changes how leads
-are delivered, this is the only place that has to change for the screens to
-say so.
+The facts were checked on 5 Dec 2026. Keep this file in step with the
+sources: when one of them changes how leads are delivered, this is the only
+place that has to change for the screens to say so.
 """
-
-META_LINK = ('Meta: webhooks for lead ads',
-             'https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-leadgen')
 
 _META_ONE_APP = (
     'One Meta app can serve all four Meta channels. A Meta app has one address '
     'per object, so Lead Ads and Messenger share the Page address: give Meta the '
-    'address of either channel and the hub files every event under the right one. '
-    'Each Meta channel that is switched on needs the same app secret.')
+    'address of either channel and the hub files every event under the right one.')
 
 _META_VERIFY = (
     'Switch the channel on before saving the address in Meta: Meta checks the '
     'address the moment it is saved.')
 
+_META_CHECK = (
+    'Meta signs every call with the app secret (X-Hub-Signature-256). A call '
+    'that is unsigned or signed with an unknown secret is refused. The secret '
+    'of any Meta channel that is switched on is accepted.')
+
 _PORTAL_CHECK = (
     'If a shared key is set, every call must carry it: in an X-Lead-Hub-Key '
-    'header, in an Authorization: Bearer header, or as key=… at the end of the '
-    'address. Without a shared key the address itself is the only secret, so keep '
-    'it private and use "New address" if it leaks.')
+    'header, in an Authorization: Bearer header, as key=… at the end of the '
+    'address, or as a signature made with it. Without a shared key the address '
+    'itself is the only secret, so keep it private and use "New address" if it leaks.')
 
 _PORTAL_UNIT = (
     'A lead links to its unit when the listing reference sent by the portal '
     'equals the unit\'s Listing Ref. in Inventory.')
 
+_PORTAL_MAPPING = (
+    'A lead that arrives without a name, phone or email under the names the hub '
+    'looks for stays in Events as Failed, with what the portal sent. Set the field '
+    'mapping from those names and retry: nothing is lost.')
+
 SPECS = {
     'bayut': {
-        'evidence': 'vendor',
+        'evidence': 'partial',
         'summary': (
-            'Bayut publishes no developer documentation. Lead access for a CRM is '
-            'arranged through the Bayut account manager. CRM vendors describe an API '
-            'key, usually valid for Dubizzle as well, with which leads are collected '
-            'every few minutes; some also describe WhatsApp leads being pushed to an '
-            'address.'),
+            'Bayut offers a Leads API on request. Its help centre says a Profolio '
+            'agency asks support@bayut.com for it, that it covers call logs, email '
+            'leads, WhatsApp leads, phone views, SMS clicks and WhatsApp views, and '
+            'that it may be read as often as needed. No address, key format or field '
+            'name is published.'),
         'needs': [
-            'Written confirmation from the Bayut account manager of how leads can '
-            'reach a CRM: pushed to an address, collected with an API key, or by email.',
-            'The lead API key for the agency account and the API documentation that '
-            'goes with it.',
-            'Which lead types are included (email, call, WhatsApp) and which field '
-            'names the listing.',
+            'An email to support@bayut.com, copied to the account manager, asking for '
+            'the Leads API for the agency and the document that describes it.',
+            'In the same email: whether the credential is a key Bayut issues or a '
+            'token generated in the agency dashboard, and whether it also returns '
+            'Dubizzle leads.',
+            'Whether leads can be pushed to this channel\'s address as well, how to '
+            'register it and how those calls are signed.',
         ],
         'give': [
             'This channel\'s address, if Bayut agrees to push leads to it.',
@@ -63,78 +72,110 @@ SPECS = {
         ],
         'checks': _PORTAL_CHECK,
         'notes': [
-            'Collecting leads with Bayut\'s API key is not built yet: it needs '
-            'Bayut\'s written API documentation first.',
-            'Until Bayut confirms, forward Bayut lead emails to the real-estate '
-            'team\'s CRM email address (standard Odoo).',
+            'CRM vendors contradict each other on the details: a key from the account '
+            'manager or a token made in the dashboard, leads read every 5 to 15 minutes '
+            'or pushed at once. Build on Bayut\'s own document, not on theirs.',
+            'Reading leads with Bayut\'s key is not built yet: it needs that document first.',
+            'Until then, forward Bayut lead emails to the real-estate team\'s CRM email '
+            'address (standard Odoo).',
+            _PORTAL_MAPPING,
             _PORTAL_UNIT,
         ],
         'account_help': 'Bayut agency ID: the number at the end of the agency page address.',
-        'hint': 'Ask Bayut how leads are sent, then switch on',
-        'links': [],
+        'hint': 'Ask support@bayut.com for the Leads API',
+        'links': [
+            ('Bayut help: what is the Leads API?',
+             'https://support.bayut.com/hc/en-us/articles/16703746688786-What-is-the-Leads-API'),
+            ('Bayut help: requesting the Leads API',
+             'https://support.bayut.com/hc/en-us/articles/16705233141778-Can-I-request-the-Leads-API-as-a-Profolio-user'),
+        ],
     },
     'dubizzle': {
         'evidence': 'vendor',
         'summary': (
-            'Dubizzle belongs to the same group as Bayut and publishes no developer '
-            'documentation either. CRM vendors describe one API key covering both '
-            'portals, issued by the account manager.'),
+            'Dubizzle belongs to the same group as Bayut and publishes nothing on a '
+            'leads API. CRM vendors say the Bayut credential returns Dubizzle leads '
+            'too, and one describes WhatsApp leads being pushed to an address that '
+            'Dubizzle\'s technical team registers.'),
         'needs': [
-            'The same request as for Bayut: one message to the account manager '
-            'usually covers both portals.',
-            'Confirmation that the key or the push includes Dubizzle leads, and how '
-            'a Dubizzle lead is told apart from a Bayut one.',
+            'Confirmation, in the request to Bayut, that the Leads API credential also '
+            'returns Dubizzle leads and how a Dubizzle lead is told apart.',
+            'A request to the Dubizzle account manager to have this channel\'s address '
+            'registered for WhatsApp leads, and how those calls can be recognised.',
+            'Whether the advertising package publishes to Dubizzle at all: some Bayut '
+            'packages do not.',
         ],
         'give': [
-            'This channel\'s address, if Dubizzle agrees to push leads to it.',
+            'This channel\'s address, for the Dubizzle technical team to register.',
             'The shared key, if Dubizzle can send one with each call.',
         ],
         'checks': _PORTAL_CHECK,
         'notes': [
-            'Collecting leads with an API key is not built yet: it needs the '
-            'portal\'s written API documentation first.',
+            'Reading leads with an API key is not built yet: it needs the portal\'s '
+            'written documentation first.',
             'Until the portal confirms, forward Dubizzle lead emails to the '
             'real-estate team\'s CRM email address (standard Odoo).',
+            _PORTAL_MAPPING,
             _PORTAL_UNIT,
         ],
         'account_help': 'Dubizzle agency or account ID.',
-        'hint': 'Ask Dubizzle how leads are sent, then switch on',
+        'hint': 'Ask Dubizzle to register this address',
         'links': [],
     },
     'property_finder': {
         'evidence': 'official',
         'summary': (
-            'Property Finder offers the Enterprise API 2.0 free of charge. A Decision '
-            'Maker on the PF Expert account creates the API key, and a webhook tells '
-            'the CRM when a lead arrives.'),
+            'Property Finder\'s Enterprise API is documented and free. A lead is '
+            'pushed to this channel\'s address when it is created, assigned or changed.'),
         'needs': [
-            'An API key and secret created by the account\'s Decision Maker in PF '
-            'Expert: Developer Resources → API Credentials → New API Key, with the '
-            'Leads scope switched on. At most 3 live keys, each expiring within 365 days.',
-            'The API documentation from Developer Resources, for the lead event and '
-            'the lead fields.',
-            'A webhook subscription for new leads pointing at this channel\'s address. '
-            'Property Finder integration support: integration.support@propertyfinder.ae.',
+            'The agency account on PF Expert 2.0: the Enterprise API works with nothing older.',
+            'An API key and secret of type "API Integration", created by the account\'s '
+            'Decision Maker in PF Expert: Developer Resources → API Credentials, with '
+            'the leads:read scope. At most 3 live keys, each expiring within 365 days.',
+            'If the key screen offers a scope for webhooks, tick it too. Property Finder\'s '
+            'reference does not name one; an outside integration says subscribing needs '
+            'webhooks:full_access.',
+            'A test account, on request from integration.support@propertyfinder.ae.',
         ],
         'give': [
-            'This channel\'s address, as the webhook target.',
+            'Nothing by hand. Enter the API key and secret on the Connection page and press '
+            '"Test the key": the hub signs in, reads one lead and lists the names Property '
+            'Finder uses, without changing anything there.',
+            'Then set a shared key of at most 32 characters, switch the channel on and press '
+            '"Subscribe at Property Finder": the hub registers this address for '
+            'lead.created, lead.updated and lead.assigned.',
         ],
         'checks': (
-            'Property Finder documents no signature on its webhook calls. '
-            + _PORTAL_CHECK),
+            'Property Finder signs each call with the secret it was given at subscription, '
+            'which is this channel\'s shared key (X-Signature, HMAC-SHA256). A call with a '
+            'wrong or missing signature is refused. Without a shared key Property Finder '
+            'does not sign, and the address itself is the only secret: keep it private and '
+            'use "New address" if it leaks.'),
         'notes': [
-            'Property Finder\'s sandbox cannot test leads yet, so the first test is a '
-            'real enquiry.',
-            'If the webhook carries only the lead number, reading the lead with the '
-            'API key is a further build step. The API documentation settles this.',
-            'Property Finder allows 60 API requests a minute.',
+            'Project leads never send lead.created: they arrive as lead.assigned or '
+            'lead.updated. All three are subscribed and the lead number keeps them to one lead.',
+            '"Test the key" lists the names Property Finder uses for the lead fields. '
+            + _PORTAL_MAPPING,
+            'Neither button has been tried against Property Finder itself yet: no API key '
+            'was available when they were written. Try them on the test account first.',
+            'After "New address" or a change of the shared key, subscribe again: Property '
+            'Finder keeps calling the address and signing with the key it was given.',
+            'Only the live database can be registered: a copy of it (staging) is switched '
+            'off and loses its source keys.',
+            'Leads are not yet read from Property Finder on a schedule as a safety net: that '
+            'needs the filter names from its reference, which sits behind the PF Expert login.',
+            'The older PF Expert hooks (lead.new) are being switched off. Do not use them.',
+            'How long Property Finder waits for an answer, and whether it repeats a call '
+            'that failed, is not published: ask integration.support@propertyfinder.ae.',
             _PORTAL_UNIT,
         ],
         'account_help': 'Property Finder client or account ID.',
-        'hint': 'Create the PF API key and webhook, then switch on',
+        'hint': 'Ready to switch on',
         'links': [
-            ('Property Finder: Enterprise API 2.0',
+            ('Property Finder: Enterprise API with PF Expert 2.0',
              'https://support.propertyfinder.ae/hc/en-us/articles/28266806720914'),
+            ('Property Finder: Enterprise API reference',
+             'https://api-docs.propertyfinder.net/enterprise-api/index.html'),
         ],
     },
     'google_ads': {
@@ -143,11 +184,11 @@ SPECS = {
             'Google Ads sends every lead-form submission to a webhook as it happens. '
             'Nothing has to be approved by Google.'),
         'needs': [
-            'A Google Ads account with a lead form asset.',
+            'A Google Ads account with a lead form asset, and a user who may edit it.',
         ],
         'give': [
-            'In the lead form\'s webhook settings: this channel\'s address as the '
-            'Webhook URL and the shared key as the Key.',
+            'In the lead form, under the option to export leads through a webhook: this '
+            'channel\'s address as the Webhook URL and the shared key as the Key.',
             'Switch the channel on, then use "Send test data" in Google Ads: the test '
             'shows in Events as Ignored.',
         ],
@@ -157,8 +198,10 @@ SPECS = {
         'notes': [
             'Google can send the same lead twice. The hub keeps one.',
             'Google does not resend a call that was refused, so a wrong key loses '
-            'leads until it is corrected. Leads stay downloadable from Google Ads as '
-            'a CSV file for 30 days.',
+            'leads until it is corrected. Leads also stay downloadable from Google Ads '
+            'as a file for a limited time.',
+            'When the form asks for the community or the number of bedrooms, the hub '
+            'puts the answers on the lead.',
         ],
         'account_help': 'Google Ads customer ID, for reference.',
         'hint': 'Ready to switch on',
@@ -177,11 +220,11 @@ SPECS = {
             'A Meta app in the business\'s developer account, set Live, with the '
             'Webhooks product subscribed to the Page object\'s "leadgen" field.',
             'Permissions on that app: leads_retrieval, pages_manage_metadata, '
-            'pages_show_list, pages_read_engagement and ads_management '
-            '(pages_manage_ads as well to read ad-level details).',
+            'pages_show_list, pages_read_engagement, ads_management and pages_manage_ads.',
             'The app installed on the Facebook Page (subscribed_apps with '
             'subscribed_fields=leadgen), by someone who can advertise for the Page.',
-            'A long-lived Page access token from that person, so the hub can read each lead.',
+            'A long-lived Page access token from that person, or a system-user token, '
+            'so the hub can read each lead.',
             'In Meta Business Suite, Leads Access Manager must not block the app or that person.',
         ],
         'give': [
@@ -189,23 +232,25 @@ SPECS = {
             'URL and the verify token entered here.',
             _META_VERIFY,
         ],
-        'checks': (
-            'Meta signs every call with the app secret (X-Hub-Signature-256). A call '
-            'that is unsigned or signed with another secret is refused.'),
+        'checks': _META_CHECK,
         'notes': [
             _META_ONE_APP,
-            'Standard Access covers only people who have a role on the Meta app. If '
-            'leads from the public do not arrive, the permissions need Advanced '
-            'Access through App Review, with Business Verification.',
+            'An app owned by the same business as the Page, used by people who hold a '
+            'role on it, should work without App Review. Meta does not say so outright '
+            'for lead ads: test with the Lead Ads Testing Tool, and apply for review if '
+            'real leads do not arrive.',
+            'The Test button in Meta\'s Webhooks dashboard sends a made-up lead that '
+            'cannot be read back, so it shows in Events as Failed. That is expected.',
+            'Meta keeps a lead for 90 days and repeats an unanswered notice for 36 hours.',
             'Leads are read with the Graph API version in the system parameter '
-            'aabaan_lead_hub.graph_version. Raise it when Meta retires that version.',
-            'Meta sends nothing if the Page has disabled apps in its settings. Lead '
-            'notices can be a few minutes late.',
+            'aabaan_lead_hub.graph_version (v27.0 at install). Raise it when Meta '
+            'retires that version.',
         ],
         'account_help': 'Facebook Page ID.',
         'hint': 'Ready to switch on',
         'links': [
-            META_LINK,
+            ('Meta: webhooks for lead ads',
+             'https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-leadgen'),
             ('Meta: retrieving leads',
              'https://developers.facebook.com/documentation/ads-commerce/marketing-api/guides/lead-ads/retrieving'),
         ],
@@ -217,25 +262,25 @@ SPECS = {
             'person are added to that lead.'),
         'needs': [
             'The Meta app set Live, with the Page object\'s "messages" field subscribed.',
+            'Permissions pages_messaging and pages_manage_metadata.',
             'The app connected to the Page: Meta Business Suite → All tools → Business '
             'Apps, or subscribed_apps with subscribed_fields=messages.',
-            'Advanced Access for messaging through App Review. With Standard Access '
-            'Meta only delivers messages from people who have a role on the app.',
         ],
         'give': [
             'In the Meta app, Messenger → Settings: this channel\'s address as the '
             'Callback URL and the verify token entered here.',
             _META_VERIFY,
         ],
-        'checks': (
-            'Meta signs every call with the app secret (X-Hub-Signature-256). A call '
-            'that is unsigned or signed with another secret is refused.'),
+        'checks': _META_CHECK,
         'notes': [
             _META_ONE_APP,
+            'Meta\'s own pages disagree on whether App Review is needed for a business\'s '
+            'own Page. Publish the app, send a message from an account that has no role '
+            'on it, and apply for Advanced Access on pages_messaging if it does not arrive.',
             'Messenger gives a Page-scoped ID, not a name or phone number: the lead '
             'is called "Enquiry" until the agent fills it in.',
-            'Meta expects an answer within 5 seconds and unsubscribes the Page after '
-            'an hour of failures. The hub stores the message first and answers at once.',
+            'Meta expects an answer within 5 seconds. The hub stores the message first '
+            'and answers at once.',
             'The hub does not reply to the customer.',
         ],
         'account_help': 'Facebook Page ID.',
@@ -265,13 +310,11 @@ SPECS = {
             'the Callback URL and the verify token entered here.',
             _META_VERIFY,
         ],
-        'checks': (
-            'Meta signs every call with the app secret (X-Hub-Signature-256). A call '
-            'that is unsigned or signed with another secret is refused.'),
+        'checks': _META_CHECK,
         'notes': [
-            'Refused calls usually mean the wrong secret: an app that uses Instagram '
-            'Login shows a separate Instagram app secret on its Instagram page. Check '
-            'which one Meta signs with in the app\'s webhook settings.',
+            'An app that signs in with Instagram is reported to sign its calls with the '
+            'Instagram app secret shown on its Instagram page, not the main app secret. '
+            'Meta does not state this: if calls are refused, enter that secret here.',
             'Instagram gives an Instagram-scoped ID, not a name or phone number: the '
             'lead is called "Enquiry" until the agent fills it in.',
             'The hub does not reply to the customer.',
@@ -287,27 +330,28 @@ SPECS = {
         'evidence': 'official',
         'summary': (
             'A WhatsApp message to the business number opens a lead with the sender\'s '
-            'number and profile name. Later messages join the same lead.'),
+            'profile name and, when Meta shares it, the phone number. Later messages '
+            'join the same lead.'),
         'needs': [
             'A Meta business portfolio with a WhatsApp Business Account and a phone '
             'number registered on the Cloud API.',
-            'The Meta app with the WhatsApp product, subscribed to the "messages" field.',
+            'A Meta app with the WhatsApp product, subscribed to the account '
+            '(subscribed_apps) and to the "messages" field.',
         ],
         'give': [
             'In the Meta app, WhatsApp → Configuration: this channel\'s address as the '
             'Callback URL and the verify token entered here. Then subscribe to "messages".',
             _META_VERIFY,
         ],
-        'checks': (
-            'Meta signs every call with the app secret (X-Hub-Signature-256). A call '
-            'that is unsigned or signed with another secret is refused.'),
+        'checks': _META_CHECK,
         'notes': [
-            'A Meta app has one WhatsApp address. If Odoo\'s own WhatsApp app uses the '
-            'same Meta app, the two cannot both receive: use a second Meta app, or let '
-            'the Odoo WhatsApp app handle the conversations.',
-            'Since 2026 a sender who uses a WhatsApp username can arrive without a '
-            'phone number. The hub then recognises the person by Meta\'s user ID and '
-            'the lead has no phone until the agent asks for it.',
+            'Give the Lead Hub its own Meta app if Odoo\'s WhatsApp app is in use: an app '
+            'has one WhatsApp address, but several apps can listen to the same account. '
+            'Try it on a test number first.',
+            'Since April 2026 every message carries Meta\'s user ID, and a sender who '
+            'uses a WhatsApp username can arrive without a phone number. The hub keeps '
+            'the conversation on the user ID and stores the number whenever it comes.',
+            'Meta repeats an unanswered message for up to 7 days.',
             'Receiving needs no access token. The hub does not reply to the customer.',
         ],
         'account_help': 'WhatsApp phone number ID or Business Account ID.',
@@ -315,12 +359,16 @@ SPECS = {
         'links': [
             ('Meta: WhatsApp webhook endpoint',
              'https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint'),
+            ('Meta: business-scoped user IDs',
+             'https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids/'),
         ],
     },
 }
 
 EVIDENCE_LABEL = {
-    'official': 'From the source\'s own documentation, read 5 Dec 2026.',
+    'official': 'From the source\'s own documentation, checked 5 Dec 2026.',
+    'partial': ('The source confirms this route and how to ask for it, checked 5 Dec 2026. '
+                'It publishes no technical detail: that comes with its own document.'),
     'vendor': ('Not published by the source. Taken from CRM vendors\' setup guides: '
                'confirm it in writing with the account manager before relying on it.'),
 }
