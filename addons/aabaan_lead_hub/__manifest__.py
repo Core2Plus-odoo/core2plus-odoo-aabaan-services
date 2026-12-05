@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Aabaan Lead Hub',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.2.1',
     'category': 'Sales/CRM',
     'summary': 'One inbound door for portal, ad and messaging leads, with an event log',
     'description': """

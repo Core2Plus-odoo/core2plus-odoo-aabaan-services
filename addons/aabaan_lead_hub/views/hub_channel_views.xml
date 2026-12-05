@@ -214,6 +214,8 @@
             <p class="o_view_nocontent_smiling_face">No channels yet</p>
             <p>Use Lead Hub → Add standard channels to create one channel for each lead
                source. Every channel starts switched off and shows what it still needs.</p>
+            <p>The channels belong to one company, and so do their leads: the real-estate
+               team's company, or the company you are working in when that team has none.</p>
         </field>
     </record>
 

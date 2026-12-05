@@ -155,7 +155,12 @@ creating a new one.
     Messenger, Instagram Direct, WhatsApp), each a card with a logo, a
     status and its own secret address `/lead-hub/<token>`. The channels are
     created switched off by the install hook, not by a data file (§4,
-    `noupdate`), and "Add standard channels" recreates a missing one.
+    `noupdate`) — and only when their company is not a guess: the
+    real-estate team's company, or the only company of the database. On the
+    production database the team has **no company**, so the install creates
+    none and the administrator adds them with Lead Hub → "Add standard
+    channels" **while working in the Aabaan Real Estate company**; the same
+    action recreates a missing one and names the company it used.
     **What each source needs lives in one file,
     `models/hub_specs.py`**: what to ask the source for, what to give it,
     how its calls are checked and where the facts come from — `official`
@@ -726,6 +731,18 @@ is migrated by `fm_wo_migration` / `fm_aabaan_migration`.
   `parsers.iter_portal_rows` now reads the call itself when the key is
   absent, so the worst case is a Failed event that still holds the lead.
   An empty call is a ping and makes no event.
+- **At install there is no "current company".** A hook runs as OdooBot,
+  whose company is the first one — on this database the facility-management
+  company. `aabaan_lead_hub` took its company from the real-estate sales
+  team and fell back on `env.company` when the team had none; the team has
+  none in production (`aabaan_real_estate/data/crm_data.xml` creates it
+  with `company_id = False` and nobody set it), so the first install on
+  staging put all eight channels, and would have put every lead, in
+  "Aaban Classic Building Cleaning LLC". Nothing local or on the dev build
+  could show it: both have one company. A fallback that is right for a
+  user is a guess for a hook — `_install_company()` returns nothing rather
+  than guess, and the hook then creates nothing. **Staging is where a
+  multi-company mistake shows; install there before production.**
 - **`('stage_id.is_won', '=', False)` does not match a lead with no stage.**
   `aabaan_real_estate`'s install hook moves every team-less CRM stage onto
   the other teams, so a lead on a team without stages of its own has

@@ -150,18 +150,34 @@ class HubChannel(models.Model):
 
     # --------------------------------------------------------------- defaults
     @api.model
-    def _default_company(self):
-        """The company of the real-estate team, as Aabaan Real Estate does for projects.
-
-        Unlike there, a superuser gets that company too: the install hook runs
-        as OdooBot, who usually belongs to the first company only, and the
-        channels must not land in the facility-management company.
-        """
+    def _real_estate_company(self):
+        """The company of the real-estate sales team. Empty when the team has none."""
         team = self.env.ref('aabaan_real_estate.crm_team_real_estate', raise_if_not_found=False)
-        company = team.sudo().company_id if team else False
+        return team.sudo().company_id if team else self.env['res.company']
+
+    @api.model
+    def _default_company(self):
+        """The company of the real-estate team, as Aabaan Real Estate does for
+        projects; the company the user is working in when that team has none."""
+        company = self._real_estate_company()
         if company and (self.env.su or company in self.env.user.company_ids):
             return company
         return self.env.company
+
+    @api.model
+    def _install_company(self):
+        """Where the standard channels go at install; empty when that would be a guess.
+
+        The real-estate team's company, or the only company of the database.
+        Never "the current company": at install that is OdooBot's, and on the
+        production database the hook put all eight channels in the
+        facility-management company because the team had no company.
+        """
+        company = self._real_estate_company()
+        if company:
+            return company
+        companies = self.env['res.company'].sudo().search([], limit=2)
+        return companies if len(companies) == 1 else self.env['res.company']
 
     # ---------------------------------------------------------------- computes
     @api.depends('code')
@@ -536,8 +552,20 @@ class HubChannel(models.Model):
 
     @api.model
     def action_add_standard_channels(self):
-        self._add_standard_channels()
-        return self.env['ir.actions.act_window']._for_xml_id('aabaan_lead_hub.action_hub_channel')
+        """Add the missing channels, and say for which company: it decides who sees the leads."""
+        company = self._default_company()
+        added = self._add_standard_channels(company)
+        if added:
+            message = '%s channels were added for %s, all switched off.' % (len(added), company.name)
+        else:
+            message = '%s already has every standard channel.' % company.name
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {
+                'title': 'Lead Hub', 'message': message, 'type': 'success' if added else 'info',
+                'next': self.env['ir.actions.act_window']._for_xml_id('aabaan_lead_hub.action_hub_channel'),
+            },
+        }
 
     # ------------------------------------------------------------------ intake
     def _authenticate(self, body, headers, payload, params=None):

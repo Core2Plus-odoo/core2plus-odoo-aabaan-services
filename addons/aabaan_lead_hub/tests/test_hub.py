@@ -80,6 +80,13 @@ class HubCase:
                 'entity': dict({'type': 'lead', 'id': lead_id, 'sender': {
                     'name': 'Mona', 'contacts': [{'type': 'phone', 'value': self.phone}]}}, **entity)}
 
+    def _other_company(self, than):
+        """A second company. An existing one when there is one: building a company on
+        the full Enterprise stack trips an attendance-overlap check in its calendar."""
+        Company = self.env['res.company']
+        return Company.search([('id', '!=', than.id)], limit=1) or Company.create({
+            'name': 'Hub Test Other', 'resource_calendar_id': self.env.company.resource_calendar_id.id})
+
     def _ref(self, n):
         return '%s-%s' % (self.tag, n)
 
@@ -129,6 +136,32 @@ class TestLeadHub(HubCase, TransactionCase):
         wa = self._channel('whatsapp')
         self.assertTrue(wa.logo, 'every channel starts with a tile')
         self.assertTrue(wa.guide_html)
+
+    def test_install_never_guesses_the_company(self):
+        """Found on the staging copy of production: the real-estate team has no
+        company there, and the hook, running as OdooBot, put all eight channels
+        in the facility-management company."""
+        Channel = self.env['lead.hub.channel']
+        team = self.env.ref('aabaan_real_estate.crm_team_real_estate')
+        other = self._other_company(self.env.company)  # the database now has two companies at least
+        team.company_id = False
+        self.assertFalse(Channel._install_company(), 'several companies and no rule to pick one: none')
+        team.company_id = other
+        self.assertEqual(Channel._install_company(), other)
+        self.assertEqual(Channel._default_company(), other)
+
+    def test_add_standard_channels_says_for_which_company(self):
+        Channel = self.env['lead.hub.channel']
+        self.env.ref('aabaan_real_estate.crm_team_real_estate').company_id = False
+        other = self._other_company(self.env.company)
+        Channel.search([('company_id', '=', other.id)]).unlink()
+        first = Channel.with_company(other).action_add_standard_channels()
+        self.assertEqual(sorted(Channel.search([('company_id', '=', other.id)]).mapped('code')),
+                         sorted(code for code, _label in CODES), 'in the company the user works in')
+        self.assertIn('%s channels were added for %s' % (len(CODES), other.name), first['params']['message'])
+        self.assertEqual(first['params']['next']['res_model'], 'lead.hub.channel')
+        again = Channel.with_company(other).action_add_standard_channels()
+        self.assertIn('already has every standard channel', again['params']['message'])
 
     def test_status_follows_what_is_filled(self):
         wa = self._channel('whatsapp', enabled=False, api_secret=False, verify_token=False)
@@ -525,11 +558,7 @@ class TestLeadHub(HubCase, TransactionCase):
     # --------------------------------------------------------------- companies
     def test_other_company_cannot_see_channels_or_events(self):
         self.Event._ingest(self.bayut, [(self._ref(10), 'lead', self._parsed(self._ref(10)))])
-        Company = self.env['res.company']
-        # Reuse a company when there is one: building a company on the full
-        # Enterprise stack trips an attendance-overlap check in its calendar.
-        other = Company.search([('id', '!=', self.company.id)], limit=1) or Company.create({
-            'name': 'Hub Test Other', 'resource_calendar_id': self.env.company.resource_calendar_id.id})
+        other = self._other_company(self.company)
         auditor = self._user('hub_auditor_test', 'aabaan_lead_hub.group_hub_auditor', other)
         self.assertEqual(self.Event.with_user(auditor).with_company(other).search_count(
             [('channel_id', '=', self.bayut.id)]), 0)
