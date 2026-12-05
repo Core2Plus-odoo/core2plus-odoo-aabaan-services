@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "FM Documents",
-    "version": "19.0.3.8.5",
+    "version": "19.0.3.9.3",
     "category": "Facility Management",
     "summary": "Branded PDF documents — job sheet, quotation, contract, tax invoice",
     "description": """
@@ -22,6 +22,13 @@ second letterhead of our own to keep in step.
   Cabinet Decision 52, plus a per-tax breakdown, the total in words, the
   reverse-charge notice where the fiscal position actually calls for it, and
   the company's real bank details where it has them.
+
+Open Statement (Print menu on customers, or "Open Statement (pick date)"
+for a date and several customers): outstanding invoices only as of the
+date, like the client's old Open Statement, with running balance, ageing
+and bank details, on the same letterhead. Unapplied payments and credit
+notes can be added from the date wizard. Invoices dated after the statement date
+never appear.
 
 The Tax Invoice is a report action of its own. Odoo's native invoice print is
 left untouched — a branded document is never an overwrite of a core record.
@@ -49,6 +56,8 @@ sent, payments really reconciled, credit notes really issued.
         "reports/fm_certificate_report.xml",
         "reports/fm_paid_stamp.xml",
         "reports/fm_tax_invoice_report.xml",
+        "reports/fm_customer_statement_report.xml",
+        "security/ir.model.access.csv",
         "views/sale_order_views.xml",
         "views/account_move_views.xml",
         "views/fm_contract_agreement_template_views.xml",

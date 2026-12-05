@@ -379,3 +379,39 @@ class AccountMove(models.Model):
                         escape(amount_text), escape(row["detail"] or "")))
             parts.append(Markup("</tbody></table>"))
             move.fm_audit_trail_html = Markup("").join(parts)
+
+    # -- File names --------------------------------------------------------
+    # A PDF saved or shared from Odoo is named after the invoice number
+    # alone (INV_2026_00522.pdf), which tells the person receiving it
+    # nothing. The client asked for the customer on every file name, so
+    # both the FM Tax Invoice and Odoo's own invoice/Send & Print carry it.
+
+    def _fm_print_filename(self, prefix=""):
+        self.ensure_one()
+        number = (self.name or "").replace("/", "_")
+        customer = self.partner_id.commercial_partner_id.name or ""
+        customer = "".join(c for c in customer if c not in '\\/:*?"<>|').strip()
+        parts = [p for p in (prefix, number, customer) if p]
+        return " - ".join(parts)
+
+    def _get_invoice_report_filename(self, *args, **kwargs):
+        filename = super()._get_invoice_report_filename(*args, **kwargs)
+        if len(self) != 1 or self.move_type not in CUSTOMER_MOVES or not self.partner_id \
+                or "." not in filename:
+            return filename
+        stem, ext = filename.rsplit(".", 1)
+        customer = "".join(c for c in (self.partner_id.commercial_partner_id.name or "")
+                           if c not in '\\/:*?"<>|').strip()
+        if not customer or customer in stem:
+            return filename
+        return f"{stem} - {customer}.{ext}"
+
+    def _get_report_base_filename(self):
+        # Odoo's own Invoices print names the PDF from this.
+        name = super()._get_report_base_filename()
+        if len(self) != 1 or self.move_type not in CUSTOMER_MOVES or not self.partner_id:
+            return name
+        customer = "".join(c for c in (self.partner_id.commercial_partner_id.name or "")
+                           if c not in '\\/:*?"<>|').strip()
+        return f"{name} - {customer}" if customer and customer not in (name or "") else name
+

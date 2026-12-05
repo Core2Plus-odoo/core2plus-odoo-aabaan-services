@@ -38,7 +38,7 @@
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">fm_documents.report_fm_tax_invoice</field>
         <field name="report_file">fm_documents.report_fm_tax_invoice</field>
-        <field name="print_report_name">'Tax Invoice - %s' % (object.name or '')</field>
+        <field name="print_report_name">object._fm_print_filename('Tax Invoice')</field>
         <field name="binding_model_id" ref="account.model_account_move"/>
         <field name="binding_type">report</field>
         <field name="paperformat_id" ref="paperformat_fm_tax_invoice"/>
