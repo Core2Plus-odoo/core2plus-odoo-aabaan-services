@@ -117,20 +117,62 @@ def iter_meta_messages(payload):
 
 # ------------------------------------------------------------------ WhatsApp
 def iter_whatsapp_messages(payload):
+    """Inbound WhatsApp messages (Cloud API).
+
+    Since 2026 a sender who uses a WhatsApp username can arrive without a
+    phone number: ``from`` / ``wa_id`` are left out and Meta's user id
+    (``from_user_id`` / ``user_id``) identifies the person instead.
+    """
     for entry in payload.get('entry') or []:
         for change in entry.get('changes') or []:
             v = change.get('value') or {}
-            names = {c.get('wa_id'): (c.get('profile') or {}).get('name', '')
-                     for c in v.get('contacts') or []}
+            names, usernames = {}, {}
+            for c in v.get('contacts') or []:
+                for key in (c.get('wa_id'), c.get('user_id')):
+                    if key:
+                        names[key] = (c.get('profile') or {}).get('name', '')
+                        usernames[key] = c.get('username') or ''
             for msg in v.get('messages') or []:
+                if msg.get('type') == 'system':
+                    continue  # number or id changes, not an enquiry
                 wa = msg.get('from')
-                if not wa:
+                uid = msg.get('from_user_id')
+                who = wa or uid
+                if not who:
                     continue
                 text = (msg.get('text') or {}).get('body') or '[%s]' % msg.get('type', 'message')
-                yield _blank(name=names.get(wa, ''), phone='+%s' % wa.lstrip('+'),
+                username = usernames.get(wa) or usernames.get(uid) or ''
+                yield _blank(name=names.get(wa) or names.get(uid) or '',
+                             phone='+%s' % str(wa).lstrip('+') if wa else '',
                              message=text,
                              external_ref='wa:%s' % msg.get('id') if msg.get('id') else '',
-                             thread_key=wa)
+                             thread_key=str(who),
+                             extra={'whatsapp_username': username} if username else {})
+
+
+# ------------------------------------------------------- Meta: one app, one door
+def iter_meta_events(payload, default_code):
+    """Sort one Meta call into (channel code, external_id, kind, data).
+
+    A Meta app has a single address per object, so Lead Ads and Messenger
+    arrive together on the Page object, while Instagram and WhatsApp have
+    their own object. ``default_code`` is the channel that received the call
+    and decides only when the call does not name its object.
+    """
+    obj = payload.get('object')
+    if obj == 'whatsapp_business_account' or (not obj and default_code == 'whatsapp'):
+        for p in iter_whatsapp_messages(payload):
+            yield 'whatsapp', p['external_ref'], 'lead', p
+        return
+    if obj == 'instagram' or (not obj and default_code == 'instagram_dm'):
+        for p in iter_meta_messages(payload):
+            yield 'instagram_dm', p['external_ref'], 'lead', p
+        return
+    for leadgen_id, page_id, form_id, ad_id in iter_meta_leadgen(payload):
+        yield ('facebook_leads', 'meta:%s' % leadgen_id, 'meta_fetch',
+               {'leadgen_id': leadgen_id, 'page_id': page_id, 'form_id': form_id, 'ad_id': ad_id})
+    for p in iter_meta_messages(payload):
+        yield 'messenger', p['external_ref'], 'lead', p
 
 
 # ------------------------------------------------------------ Property portals

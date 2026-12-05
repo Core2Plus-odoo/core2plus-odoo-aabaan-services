@@ -7,11 +7,15 @@
             <list decoration-danger="state == 'failed'" decoration-muted="state in ('duplicate', 'ignored')" create="0">
                 <field name="received_at"/>
                 <field name="channel_id"/>
-                <field name="external_id"/>
-                <field name="state"/>
-                <field name="attempts"/>
+                <field name="external_id" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'processed'"
+                       decoration-info="state == 'received'"
+                       decoration-danger="state == 'failed'"
+                       decoration-muted="state in ('duplicate', 'ignored')"/>
                 <field name="lead_id"/>
-                <field name="error"/>
+                <field name="attempts" optional="show"/>
+                <field name="error" optional="show"/>
             </list>
         </field>
     </record>
@@ -27,6 +31,12 @@
                     <field name="state" widget="statusbar" statusbar_visible="received,processed"/>
                 </header>
                 <sheet>
+                    <div class="alert alert-danger" role="alert" invisible="state != 'failed' or not error">
+                        <field name="error" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="alert alert-info" role="alert" invisible="state == 'failed' or not error">
+                        <field name="error" nolabel="1" readonly="1"/>
+                    </div>
                     <group>
                         <group>
                             <field name="channel_id"/>
@@ -39,8 +49,7 @@
                             <field name="attempts"/>
                         </group>
                     </group>
-                    <field name="error" invisible="not error"/>
-                    <group string="Data">
+                    <group string="What the source sent">
                         <field name="data" nolabel="1" colspan="2" readonly="1"/>
                     </group>
                 </sheet>
@@ -56,9 +65,12 @@
                 <field name="external_id"/>
                 <field name="channel_id"/>
                 <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
+                <filter name="waiting" string="Waiting" domain="[('state', '=', 'received')]"/>
                 <filter name="duplicate" string="Duplicates" domain="[('state', '=', 'duplicate')]"/>
+                <filter name="ignored" string="Ignored" domain="[('state', '=', 'ignored')]"/>
                 <filter name="g_channel" string="Channel" context="{'group_by': 'channel_id'}"/>
                 <filter name="g_state" string="Status" context="{'group_by': 'state'}"/>
+                <filter name="g_day" string="Day" context="{'group_by': 'received_at:day'}"/>
             </search>
         </field>
     </record>
@@ -67,6 +79,10 @@
         <field name="name">Events</field>
         <field name="res_model">lead.hub.event</field>
         <field name="view_mode">list,form</field>
-        <field name="context">{'search_default_failed': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing received yet</p>
+            <p>Every call from a lead source is logged here before anything else happens,
+               so a lead that fails can be retried and none is lost.</p>
+        </field>
     </record>
 </odoo>

@@ -2,7 +2,8 @@
 <odoo>
     <menuitem id="menu_hub_root" name="Lead Hub" parent="aabaan_real_estate.menu_re_root" sequence="7"
               groups="aabaan_lead_hub.group_hub_auditor"/>
-    <menuitem id="menu_hub_events" name="Events" parent="menu_hub_root" action="action_hub_event" sequence="1"/>
-    <menuitem id="menu_hub_channels" name="Channels" parent="menu_hub_root" action="action_hub_channel" sequence="2"
-              groups="aabaan_lead_hub.group_hub_admin"/>
+    <menuitem id="menu_hub_channels" name="Channels" parent="menu_hub_root" action="action_hub_channel" sequence="1"/>
+    <menuitem id="menu_hub_events" name="Events" parent="menu_hub_root" action="action_hub_event" sequence="2"/>
+    <menuitem id="menu_hub_add_standard" name="Add standard channels" parent="menu_hub_root"
+              action="action_hub_add_standard" sequence="9" groups="aabaan_lead_hub.group_hub_admin"/>
 </odoo>

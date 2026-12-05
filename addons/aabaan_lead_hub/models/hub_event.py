@@ -18,6 +18,9 @@ _logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
 GRAPH_VERSION_PARAM = 'aabaan_lead_hub.graph_version'
 RETENTION_PARAM = 'aabaan_lead_hub.payload_retention_days'
+# Kinds that call the source back. They are never processed inside the
+# source's own call: Meta expects its answer within seconds.
+ASYNC_KINDS = ('meta_fetch',)
 
 
 class HubEvent(models.Model):
@@ -28,13 +31,14 @@ class HubEvent(models.Model):
     channel_id = fields.Many2one('lead.hub.channel', required=True, index=True, ondelete='cascade')
     company_id = fields.Many2one(related='channel_id.company_id', store=True, index=True)
     kind = fields.Char(required=True)
-    external_id = fields.Char(index=True)
+    external_id = fields.Char('Source reference', index=True)
     data = fields.Text(help='What the source sent, reduced to the fields the hub reads. Erased after the retention period.')
     state = fields.Selection(
         [('received', 'Received'), ('processed', 'Processed'), ('duplicate', 'Duplicate'),
-         ('ignored', 'Ignored'), ('failed', 'Failed')], default='received', index=True, required=True)
+         ('ignored', 'Ignored'), ('failed', 'Failed')],
+        string='Status', default='received', index=True, required=True)
     attempts = fields.Integer(readonly=True)
-    error = fields.Text(readonly=True)
+    error = fields.Text('Note', readonly=True)
     lead_id = fields.Many2one('crm.lead', readonly=True, ondelete='set null')
     received_at = fields.Datetime(default=fields.Datetime.now, readonly=True)
 
@@ -42,38 +46,59 @@ class HubEvent(models.Model):
         'unique(channel_id, external_id)', 'This event was already received.')
 
     # ---------------------------------------------------------------- intake
+    # Not called "_register": every Odoo model class carries an attribute of
+    # that name, and the registry sets it to False on the final class, which
+    # silently replaces a method of the same name ('bool' is not callable).
     @api.model
-    def _register(self, channel, entries):
-        """Store each event first, then process it. Returns the number stored."""
+    def _ingest(self, channel, entries):
+        """Store each event first, then process it. Returns the number stored.
+
+        ``entries`` are (external_id, kind, data) or, when one address serves
+        several channels, (external_id, kind, data, channel code).
+        """
         created = self.browse()
-        for external_id, kind, data in entries:
+        for entry in entries:
+            external_id, kind, data = entry[:3]
+            target, why_not = channel._route(entry[3] if len(entry) > 3 else None)
+            if why_not:
+                # Belongs to a channel that is off or missing: log that it came, keep nothing of it.
+                kind, data = 'ignored', {}
             raw = json.dumps(data, sort_keys=True)
             external_id = external_id or 'h:' + hashlib.sha1(raw.encode()).hexdigest()
-            if self.search_count([('channel_id', '=', channel.id), ('external_id', '=', external_id)]):
+            if self.search_count([('channel_id', '=', target.id), ('external_id', '=', external_id)]):
                 continue
             try:
                 with self.env.cr.savepoint():
                     created |= self.create({
-                        'channel_id': channel.id, 'kind': kind, 'external_id': external_id,
-                        'data': raw, 'state': 'ignored' if kind == 'ignored' else 'received'})
+                        'channel_id': target.id, 'kind': kind, 'external_id': external_id,
+                        'data': raw, 'error': why_not or False,
+                        'state': 'ignored' if kind == 'ignored' else 'received'})
             except psycopg2.IntegrityError:
                 continue  # the same call arrived twice at once
-        channel.write({'last_event_at': fields.Datetime.now()})
-        created.filtered(lambda e: e.state == 'received')._process()
+        (created.channel_id | channel).write({'last_event_at': fields.Datetime.now()})
+        waiting = created.filtered(lambda e: e.state == 'received')
+        waiting.filtered(lambda e: e.kind not in ASYNC_KINDS)._process()
+        if waiting.filtered(lambda e: e.kind in ASYNC_KINDS):
+            cron = self.env.ref('aabaan_lead_hub.ir_cron_hub_process', raise_if_not_found=False)
+            if cron:
+                cron.sudo()._trigger()
         return len(created)
 
     # ------------------------------------------------------------ processing
     def _process(self):
         for ev in self:
+            channel = ev.channel_id.sudo()
             try:
                 with self.env.cr.savepoint():
                     lead, state = ev._process_one()
                 ev.write({'state': state, 'lead_id': lead.id or False, 'error': False,
                           'attempts': ev.attempts + 1})
+                if channel.last_error:
+                    channel.write({'last_error': False})
             except Exception as e:  # keep the event, retry later
                 _logger.warning('Lead hub event %s failed: %s', ev.id, e)
                 ev.write({'state': 'failed', 'error': str(e)[:1000], 'attempts': ev.attempts + 1})
-                ev.channel_id.sudo().write({'last_error': str(e)[:200]})
+                channel.write({'last_error': str(e)[:200]})
 
     def action_retry(self):
         self.filtered(lambda e: e.state == 'failed')._process()
@@ -87,14 +112,33 @@ class HubEvent(models.Model):
         return self._upsert_lead(data)
 
     def _fetch_meta_lead(self, ids):
+        """Read a Lead Ads lead from Meta.
+
+        The token travels in a header, never in the address, so it cannot end
+        up in an error message, an event note or a log line.
+        """
         ch = self.channel_id.sudo()
         version = self.env['ir.config_parameter'].sudo().get_param(GRAPH_VERSION_PARAM)
         if not version:
-            raise UserError('Set the system parameter %s (the Graph API version in use, for example v23.0).' % GRAPH_VERSION_PARAM)
-        resp = requests.get('https://graph.facebook.com/%s/%s' % (version, ids['leadgen_id']),
-                            params={'access_token': ch.access_token}, timeout=15)
-        resp.raise_for_status()
-        parsed = parsers.parse_meta_lead(resp.json())
+            raise UserError('Set the system parameter %s (the Graph API version in use, for example v26.0).' % GRAPH_VERSION_PARAM)
+        if not ch.access_token:
+            raise UserError('%s has no Page access token, so the lead cannot be read from Meta.' % ch.name)
+        try:
+            resp = requests.get('https://graph.facebook.com/%s/%s' % (version, ids['leadgen_id']),
+                                headers={'Authorization': 'Bearer %s' % ch.access_token}, timeout=15)
+        except requests.RequestException as e:
+            raise UserError('Meta could not be reached (%s).' % type(e).__name__)
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        if resp.status_code >= 400 or not isinstance(body, dict) or body.get('error'):
+            err = body.get('error') if isinstance(body, dict) else None
+            reason = err.get('message') if isinstance(err, dict) else None
+            raise UserError('Meta refused to give the lead (HTTP %s): %s' % (
+                resp.status_code, reason or 'no reason given'))
+        parsed = parsers.parse_meta_lead(body)
+        parsed['external_ref'] = parsed['external_ref'] or 'meta:%s' % ids['leadgen_id']
         parsed['extra'].update({k: v for k, v in ids.items() if v})
         return parsed
 
@@ -121,9 +165,12 @@ class HubEvent(models.Model):
         if parsed.get('email'):
             same_person.append(('email_from', '=ilike', parsed['email']))
         if same_person:
+            # Open = active and not won. A lead that has no stage at all is open too:
+            # without that branch it is never matched and the person gets a second lead.
             domain = [('company_id', '=', company.id), ('active', '=', True),
-                      ('stage_id.is_won', '=', False)] + ['|'] * (len(same_person) - 1) + same_person
-            found = Lead.search(domain, limit=1)
+                      '|', ('stage_id', '=', False), ('stage_id.is_won', '=', False),
+                      ] + ['|'] * (len(same_person) - 1) + same_person
+            found = Lead.search(domain, limit=1, order='id desc')
             if found:
                 found.message_post(body=Markup('<b>Repeat enquiry from %s</b><br/>%s') % (
                     ch.name, parsed.get('message') or ''))
@@ -133,7 +180,8 @@ class HubEvent(models.Model):
     def _create_lead(self, ch, company, parsed):
         env = self.env
         team = ch.team_id or env['crm.team'].sudo().search(
-            [('re_is_real_estate', '=', True), ('company_id', 'in', [company.id, False])], limit=1)
+            [('re_is_real_estate', '=', True), ('company_id', 'in', [company.id, False])],
+            limit=1, order='company_id')
         unit = env['re.unit']
         if parsed.get('property_ref'):
             unit = env['re.unit'].sudo().search(
@@ -171,8 +219,10 @@ class HubEvent(models.Model):
 
     # ------------------------------------------------------------------ crons
     @api.model
-    def _cron_retry_failed(self):
-        self.search([('state', '=', 'failed'), ('attempts', '<', MAX_ATTEMPTS)], limit=100)._process()
+    def _cron_process(self):
+        """Events waiting for a call back to the source, and failed ones that may still succeed."""
+        self.search([('state', 'in', ('received', 'failed')), ('attempts', '<', MAX_ATTEMPTS)],
+                    limit=100, order='id')._process()
 
     @api.model
     def _cron_purge_payloads(self):

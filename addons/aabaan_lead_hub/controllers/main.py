@@ -5,12 +5,17 @@ GET  answers the Meta webhook handshake (hub.challenge).
 POST checks the call, stores every event, then creates the leads.
 A call that is stored is answered 200 even when its lead later fails:
 the event stays in the log and is retried, so the sender need not resend.
+
+One Meta app has a single address per object, so a call that reaches one
+Meta channel can carry events for another (Lead Ads and Messenger share the
+Page address). The channel that owns the address checks the signature; each
+event is then filed under the channel it belongs to.
 """
 import hmac
 import json
 import logging
 
-from odoo import http
+from odoo import SUPERUSER_ID, http
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
@@ -24,9 +29,12 @@ class LeadHub(http.Controller):
 
     @http.route('/lead-hub/<string:token>', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
     def hook(self, token, **kw):
-        channel = request.env['lead.hub.channel'].sudo().search([('token', '=', token)], limit=1)
+        # As OdooBot, not as the public user: leads and chatter notes then read
+        # "OdooBot", and nothing depends on the public user's company.
+        env = request.env(user=SUPERUSER_ID)
+        channel = env['lead.hub.channel'].search([('token', '=', token)], limit=1)
         if not channel:
-            return request.not_found()
+            raise request.not_found()
         if not channel.enabled:
             return _reply('disabled', 403)
         if request.httprequest.method == 'GET':
@@ -40,7 +48,7 @@ class LeadHub(http.Controller):
             payload = json.loads(body or b'{}')
         except ValueError:
             return _reply('invalid json', 400)
-        if not channel._authenticate(body, request.httprequest.headers, payload):
+        if not channel._authenticate(body, request.httprequest.headers, payload, params=kw):
             return _reply('forbidden', 403)
-        stored = request.env['lead.hub.event'].sudo()._register(channel, channel._split_events(payload))
+        stored = env['lead.hub.event']._ingest(channel, channel._split_events(payload))
         return _reply(json.dumps({'received': stored}), content_type='application/json')

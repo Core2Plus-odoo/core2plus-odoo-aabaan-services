@@ -1,8 +1,18 @@
+"""Parser tests. They need no database.
+
+Run them alone with ``python3 -I tests/test_parsers.py``, or let Odoo run
+them with the rest of the module's tests.
+"""
 import hashlib
 import hmac
 import importlib.util
 import os
 import unittest
+
+try:
+    from odoo.tests.common import BaseCase as _Base
+except ImportError:  # run alone, without Odoo
+    _Base = unittest.TestCase
 
 _p = os.path.join(os.path.dirname(__file__), '..', 'tools', 'parsers.py')
 _spec = importlib.util.spec_from_file_location('parsers', _p)
@@ -10,7 +20,7 @@ P = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(P)
 
 
-class TestParsers(unittest.TestCase):
+class TestParsers(_Base):
     def test_phone(self):
         self.assertEqual(P.normalize_phone('00971 50 123 4567'), '+971501234567')
         self.assertEqual(P.normalize_phone('+971-50-123-4567'), '+971501234567')
@@ -68,6 +78,41 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(out[0]['name'], 'Omar')
         self.assertEqual(out[0]['phone'], '+971501234567')
         self.assertEqual(out[0]['thread_key'], '971501234567')
+
+    def test_whatsapp_sender_without_a_phone_number(self):
+        """A sender with a WhatsApp username can arrive with Meta's user id only.
+        Dropping the message because ``from`` is missing would lose the enquiry."""
+        out = list(P.iter_whatsapp_messages({'entry': [{'changes': [{'value': {
+            'contacts': [{'user_id': 'US.123', 'username': 'omar.k', 'profile': {'name': 'Omar'}}],
+            'messages': [
+                {'from_user_id': 'US.123', 'id': 'w2', 'type': 'text', 'text': {'body': 'Villa?'}},
+                {'from_user_id': 'US.123', 'id': 'w3', 'type': 'system', 'system': {}},
+                {'id': 'w4', 'type': 'text', 'text': {'body': 'nobody'}}]}}]}]}))
+        self.assertEqual(len(out), 1, 'system notices and senderless messages are not enquiries')
+        self.assertEqual(out[0]['phone'], '')
+        self.assertEqual(out[0]['name'], 'Omar')
+        self.assertEqual(out[0]['thread_key'], 'US.123')
+        self.assertEqual(out[0]['extra'], {'whatsapp_username': 'omar.k'})
+
+    def test_one_meta_address_is_sorted_by_object(self):
+        """Lead Ads and Messenger share the Page address of a Meta app."""
+        page = {'object': 'page', 'entry': [
+            {'changes': [{'field': 'leadgen', 'value': {'leadgen_id': 11, 'page_id': 5}}]},
+            {'messaging': [{'sender': {'id': '9'}, 'message': {'mid': 'm1', 'text': 'hi'}}]}]}
+        # whichever Meta channel owns the address, the sorting is the same
+        for received_by in ('messenger', 'facebook_leads', 'whatsapp'):
+            out = [(code, ref, kind) for code, ref, kind, _d in P.iter_meta_events(page, received_by)]
+            self.assertEqual(out, [('facebook_leads', 'meta:11', 'meta_fetch'), ('messenger', 'msg:m1', 'lead')])
+        insta = {'object': 'instagram', 'entry': [
+            {'messaging': [{'sender': {'id': '7'}, 'message': {'mid': 'i1', 'text': 'price?'}}]}]}
+        self.assertEqual([c for c, *_ in P.iter_meta_events(insta, 'messenger')], ['instagram_dm'])
+        wa = {'object': 'whatsapp_business_account', 'entry': [{'changes': [{'field': 'messages', 'value': {
+            'messages': [{'from': '971501234567', 'id': 'w1', 'type': 'text', 'text': {'body': 'Hi'}}]}}]}]}
+        self.assertEqual([c for c, *_ in P.iter_meta_events(wa, 'facebook_leads')], ['whatsapp'])
+        # a call that does not name its object belongs to the channel that received it
+        bare = {'entry': [{'messaging': [{'sender': {'id': '7'}, 'message': {'mid': 'x', 'text': 'yo'}}]}]}
+        self.assertEqual([c for c, *_ in P.iter_meta_events(bare, 'instagram_dm')], ['instagram_dm'])
+        self.assertEqual([c for c, *_ in P.iter_meta_events(bare, 'messenger')], ['messenger'])
 
     def test_portal(self):
         row = {'lead_id': 77, 'contact': {'name': 'Ravi', 'mobile': '0501234567'}, 'listing': {'ref': 'AB-12'}}

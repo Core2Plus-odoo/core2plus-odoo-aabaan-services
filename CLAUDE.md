@@ -150,19 +150,36 @@ creating a new one.
     common UAE portal fields; map to each portal's exact spec when the
     account is connected. Installed from Apps, not auto-installed.
 10d. `aabaan_lead_hub` — **Lead Hub**, an extension of `aabaan_real_estate`
-    (not a second CRM): one channel per lead source (Bayut, Dubizzle,
-    Property Finder, Google Ads, Facebook/Instagram Lead Ads, Messenger,
-    Instagram Direct, WhatsApp), each with its own secret address
-    `/lead-hub/<token>` and an on/off switch. Every call is checked
-    (Meta HMAC, Google key, portal shared key), stored as a
+    (not a second CRM): eight channels, one per lead source (Bayut, Dubizzle,
+    Property Finder, Google Ads lead forms, Facebook & Instagram Lead Ads,
+    Messenger, Instagram Direct, WhatsApp), each a card with a logo, a
+    status and its own secret address `/lead-hub/<token>`. The channels are
+    created switched off by the install hook, not by a data file (§4,
+    `noupdate`), and "Add standard channels" recreates a missing one.
+    **What each source needs lives in one file,
+    `models/hub_specs.py`**: what to ask the source for, what to give it,
+    how its calls are checked and where the facts come from (the source's
+    own documentation, or — Bayut and Dubizzle, which publish none — CRM
+    vendors' guides that must be confirmed in writing). The form's
+    "What this source needs" page renders it with a tick on everything the
+    hub can check itself. Every call is checked (Meta signature, Google
+    key; a portal's shared key is optional because a portal that cannot
+    send a header is checked by its address alone), stored as a
     `lead.hub.event` first, then turned into a `crm.lead` in the channel's
-    company; the same source reference never makes two leads, failures are
-    retried by cron, payloads are erased after 90 days. Roles: Integration
-    Administrator, Monitoring User, Read-only Auditor (Real Estate Agent /
-    Manager cover the sales side). Nothing is sent back to customers.
-    Meta lead retrieval needs the system parameter
-    `aabaan_lead_hub.graph_version`. Not auto-installed; **written without
-    a running Odoo — first install on a dev build may need fixes.**
+    company; the same source reference never makes two leads, a lead that
+    needs a call back to the source (Meta Lead Ads) is read by cron and not
+    inside the source's own call, failures are retried, payloads are erased
+    after 90 days. Roles: Integration Administrator, Monitoring User,
+    Read-only Auditor (addresses and keys are visible to the first only).
+    Nothing is sent back to customers. The Graph API version for Lead Ads
+    is the system parameter `aabaan_lead_hub.graph_version` (set to v26.0
+    at install). Not auto-installed. Tested on a local Odoo 19 Community
+    (25 tests, including real calls to the address); **no source is
+    connected yet, and collecting leads with a portal's API key (Bayut,
+    Dubizzle, Property Finder) is not built — each needs that portal's
+    written API documentation first.** Logos: the shipped tiles are
+    original placeholders; the source's official logo is uploaded on the
+    channel.
 11. `fm_aabaan_config` — **seed data**: branches, service categories, UAE
     compliance regimes, service products. Makes the platform Aabaan-ready.
 12. `fm_portal` — **the customer portal** (`/my`). Invoices + online payment
@@ -621,6 +638,50 @@ is migrated by `fm_wo_migration` / `fm_aabaan_migration`.
   registry is assembled — so a *dev* build that fails earlier (e.g. on demo
   data) will never reach it either. Any class listed in a model's bases must
   itself derive from `models.Model` / `models.AbstractModel`.
+- **Never name a model method `_register`.** Every model class carries an
+  attribute of that name, and the registry sets it to `False` on the final
+  class it builds, so a method called `_register` is silently replaced:
+  `TypeError: 'bool' object is not callable` at the first call, and nothing
+  at install. `aabaan_lead_hub`'s intake method had that name — the module
+  installed cleanly on Odoo.sh and every webhook call would have answered
+  500. `py_compile`, the XML parse and the three `tools/check_*` scripts all
+  pass on it; only a test that runs on a real registry catches it.
+- **A token in an address ends up in an error message.** `requests`'
+  `raise_for_status()` puts the whole URL in the exception text, and the
+  Lead Hub stores exception text on the event, where Monitoring Users can
+  read it. A Page token sent as `?access_token=` would therefore have leaked
+  into the event log on the first refused call. Send tokens in a header
+  (`Authorization: Bearer`, which the Graph API accepts) and build the
+  error text from the response, never from the exception
+  (`lead.hub.event._fetch_meta_lead`).
+- **One Meta app has one address per object, not per channel.** Lead Ads
+  (`leadgen`) and Messenger (`messages`) are both fields of the *Page*
+  object and share its single callback URL; Instagram and WhatsApp have
+  their own objects. So "one address per channel" cannot hold for Meta: a
+  call that reaches one Meta channel can carry another's events. The channel
+  that owns the address checks the signature, and each event is then filed
+  under the channel it belongs to (`parsers.iter_meta_events`,
+  `lead.hub.channel._route`); an event for a channel that is off is logged
+  as Ignored with the reason, and its content is not kept. For the same
+  reason there is no separate "Instagram Lead Ads" channel: Instagram lead
+  ads use the Page's forms and arrive on the Page's `leadgen` field, with
+  nothing documented in the lead that tells them apart.
+- **`('stage_id.is_won', '=', False)` does not match a lead with no stage.**
+  `aabaan_real_estate`'s install hook moves every team-less CRM stage onto
+  the other teams, so a lead on a team without stages of its own has
+  `stage_id` empty. Searching "open leads" through the stage alone skipped
+  them, and a repeat enquiry from the same person created a second lead.
+  Add the `'|', ('stage_id', '=', False)` branch.
+- **There is a local Odoo to run this suite on, and it takes two minutes.**
+  `aabaan_real_estate` and `aabaan_lead_hub` depend on Community modules
+  only, so they install on a plain `odoo/odoo` 19.0 checkout with a local
+  PostgreSQL: `odoo-bin -d <db> -i aabaan_lead_hub --test-enable
+  --test-tags /aabaan_lead_hub --stop-after-init`, with an addons path that
+  holds just those two modules. That is how the `_register` bug above was
+  found. It does not replace the Odoo.sh build — the Enterprise stack
+  behaves differently (creating a `res.company` there trips an
+  attendance-overlap check in its default calendar, which Community does
+  not) — but it turns "written without a running Odoo" into a tested module.
 
 ---
 
