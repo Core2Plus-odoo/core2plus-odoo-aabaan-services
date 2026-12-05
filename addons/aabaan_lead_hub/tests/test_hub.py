@@ -16,8 +16,14 @@ class TestLeadHub(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.company = cls.env['res.company'].create({'name': 'Hub Test Real Estate'})
-        cls.other = cls.env['res.company'].create({'name': 'Hub Test Other'})
+        # Reuse the main company's working calendar: letting Odoo build a
+        # default one per new company trips an attendance-overlap check on
+        # a database with the full Enterprise stack installed.
+        cal = cls.env.company.resource_calendar_id.id
+        cls.company = cls.env['res.company'].create({
+            'name': 'Hub Test Real Estate', 'resource_calendar_id': cal})
+        cls.other = cls.env['res.company'].create({
+            'name': 'Hub Test Other', 'resource_calendar_id': cal})
         cls.team = cls.env['crm.team'].create({
             'name': 'RE Test', 'company_id': cls.company.id,
             're_is_real_estate': True, 'use_opportunities': True})
