@@ -245,3 +245,33 @@ class TestSaleOrderContract(TransactionCase):
         order.action_confirm()
         self.assertFalse(order.is_fm_contract)
         self.assertFalse(order.fm_contract_number)
+
+    # ------------------------------------------------------------------
+    # Duration follows a hand-typed Contract End
+    # ------------------------------------------------------------------
+    def test_duration_from_dates(self):
+        from datetime import date
+        from odoo.addons.fm_contract.models.sale_order import duration_from_dates
+        self.assertEqual(duration_from_dates(date(2027, 1, 1), date(2029, 12, 31)), (3, "year"))
+        self.assertEqual(duration_from_dates(date(2026, 10, 14), date(2027, 10, 13)), (1, "year"))
+        self.assertEqual(duration_from_dates(date(2026, 11, 1), date(2027, 12, 31)), (14, "month"))
+        self.assertEqual(duration_from_dates(date(2026, 11, 3), date(2027, 11, 2)), (1, "year"))
+        self.assertEqual(duration_from_dates(date(2026, 1, 1), date(2026, 1, 14)), (2, "week"))
+        self.assertEqual(duration_from_dates(date(2026, 4, 15), date(2027, 4, 15)), (366, "day"))
+        self.assertIsNone(duration_from_dates(date(2027, 1, 1), date(2026, 1, 1)))
+        self.assertIsNone(duration_from_dates(False, date(2026, 1, 1)))
+
+    def test_typing_the_end_date_sets_the_duration(self):
+        from datetime import date
+        from odoo.tests import Form
+        # the onchanges are what is tested, so the form is not saved
+        form = Form(self.env["sale.order"])
+        form.partner_id = self.partner
+        form.is_fm_contract = True
+        form.fm_start_date = date(2027, 1, 1)
+        form.fm_end_date = date(2029, 12, 31)
+        self.assertEqual((form.fm_duration, form.fm_duration_unit), (3, "year"))
+        # the end date the user typed is kept
+        self.assertEqual(form.fm_end_date, date(2029, 12, 31))
+        self.assertEqual(form.fm_days_to_renewal,
+                         (date(2029, 12, 31) - date.today()).days)

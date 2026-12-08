@@ -34,6 +34,28 @@ def duration_delta(count, unit):
     }[unit])
 
 
+def duration_from_dates(start, end):
+    """The (count, unit) duration that runs from ``start`` to ``end``.
+
+    The reverse of the end-date rule (end = start + duration - 1 day): whole
+    years give Year, whole months Month, whole weeks Week, anything else Day.
+    1 Jan 2027 to 31 Dec 2029 is 3 Year. Returns None when a date is missing
+    or the end is before the start.
+    """
+    if not start or not end or end < start:
+        return None
+    after = end + relativedelta(days=1)
+    span = relativedelta(after, start)
+    if not span.days and not span.months and span.years:
+        return span.years, "year"
+    if not span.days:
+        return span.years * 12 + span.months, "month"
+    days = (after - start).days
+    if not days % 7:
+        return days // 7, "week"
+    return days, "day"
+
+
 BILLING_FREQUENCIES = [
     ("monthly", "Monthly"),
     ("quarterly", "Quarterly"),
@@ -550,6 +572,20 @@ class SaleOrder(models.Model):
             else:
                 order.fm_end_date = order.fm_end_date
 
+    @api.onchange("fm_end_date")
+    def _onchange_fm_end_date_duration(self):
+        """A Contract End typed by hand sets the Duration to match it.
+
+        Without this the Duration kept the profile's 1 Year while the end
+        said 3 years. The duration is derived exactly, so the end-date
+        compute that follows gives back the date that was typed.
+        """
+        for order in self:
+            duration = duration_from_dates(order.fm_start_date, order.fm_end_date)
+            if duration and duration != (order.fm_duration, order.fm_duration_unit):
+                order.fm_duration, order.fm_duration_unit = duration
+
+    @api.depends("fm_end_date")
     def _compute_fm_days_to_renewal(self):
         today = fields.Date.context_today(self)
         for order in self:
