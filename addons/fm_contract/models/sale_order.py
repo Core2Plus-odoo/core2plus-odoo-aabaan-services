@@ -35,25 +35,26 @@ def duration_delta(count, unit):
 
 
 def duration_from_dates(start, end):
-    """The (count, unit) duration that runs from ``start`` to ``end``.
+    """The (count, unit) duration from ``start`` to ``end``, as people say it.
 
-    The reverse of the end-date rule (end = start + duration - 1 day): whole
-    years give Year, whole months Month, whole weeks Week, anything else Day.
-    1 Jan 2027 to 31 Dec 2029 is 3 Year. Returns None when a date is missing
-    or the end is before the start.
+    Counted in whole months, rounded to the nearest one (15 or more days
+    left over count as a month), and shown in years when it is whole years:
+    1 Jan 2027 - 31 Dec 2029 is 3 Year, 1 Jul 2026 - 1 Jan 2028 is
+    18 Month, 1 Jan - 31 Mar 2026 is 3 Month. A term shorter than half a
+    month is given in weeks or days. Returns None when a date is missing or
+    the end is before the start.
     """
     if not start or not end or end < start:
         return None
     after = end + relativedelta(days=1)
     span = relativedelta(after, start)
-    if not span.days and not span.months and span.years:
-        return span.years, "year"
-    if not span.days:
-        return span.years * 12 + span.months, "month"
-    days = (after - start).days
-    if not days % 7:
-        return days // 7, "week"
-    return days, "day"
+    months = span.years * 12 + span.months + (1 if span.days >= 15 else 0)
+    if not months:
+        days = (after - start).days
+        return (days // 7, "week") if not days % 7 else (days, "day")
+    if not months % 12:
+        return months // 12, "year"
+    return months, "month"
 
 
 BILLING_FREQUENCIES = [
@@ -562,23 +563,41 @@ class SaleOrder(models.Model):
         start date and the duration being changed by hand, which is the
         common edit: a customer signs for the standard year, starting in
         March. The duration itself comes from the profile's term.
+
+        An end date that already matches the duration (as
+        duration_from_dates reads it) is kept: that is a Contract End typed
+        by hand, such as 1 Jan 2028 for an 18 Month term.
         """
         for order in self:
             if order.fm_start_date and order.fm_duration > 0 and order.fm_duration_unit:
-                order.fm_end_date = (
-                    order.fm_start_date
-                    + duration_delta(order.fm_duration, order.fm_duration_unit)
-                    - relativedelta(days=1))
+                duration = (order.fm_duration, order.fm_duration_unit)
+                if order.fm_end_date and duration_from_dates(
+                        order.fm_start_date, order.fm_end_date) == duration:
+                    order.fm_end_date = order.fm_end_date
+                else:
+                    order.fm_end_date = order._fm_end_from_duration()
             else:
                 order.fm_end_date = order.fm_end_date
+
+    def _fm_end_from_duration(self):
+        self.ensure_one()
+        return (self.fm_start_date
+                + duration_delta(self.fm_duration, self.fm_duration_unit)
+                - relativedelta(days=1))
+
+    @api.onchange("fm_start_date")
+    def _onchange_fm_start_date_end(self):
+        """Moving the start moves the end with it, by the full duration."""
+        for order in self:
+            if order.fm_start_date and order.fm_duration > 0 and order.fm_duration_unit:
+                order.fm_end_date = order._fm_end_from_duration()
 
     @api.onchange("fm_end_date")
     def _onchange_fm_end_date_duration(self):
         """A Contract End typed by hand sets the Duration to match it.
 
         Without this the Duration kept the profile's 1 Year while the end
-        said 3 years. The duration is derived exactly, so the end-date
-        compute that follows gives back the date that was typed.
+        said 3 years. The end date that was typed is kept as it is.
         """
         for order in self:
             duration = duration_from_dates(order.fm_start_date, order.fm_end_date)

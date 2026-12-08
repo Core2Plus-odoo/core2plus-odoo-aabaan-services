@@ -56,8 +56,16 @@ class FmCreateJobWizard(models.TransientModel):
 
     @api.depends("start_date", "duration", "duration_unit")
     def _compute_end_date(self):
+        """Start + duration - 1 day; but while the term is the contract's own,
+        its Contract End is used as it is, so a hand-typed end such as
+        1 Jan 2028 for an 18 Month term is not moved to 31 Dec 2027."""
         for wizard in self:
-            if wizard.start_date and wizard.duration > 0 and wizard.duration_unit:
+            order = wizard.order_id
+            if (order.fm_end_date and wizard.start_date == order.fm_start_date
+                    and (wizard.duration, wizard.duration_unit)
+                    == (order.fm_duration, order.fm_duration_unit)):
+                wizard.end_date = order.fm_end_date
+            elif wizard.start_date and wizard.duration > 0 and wizard.duration_unit:
                 wizard.end_date = (wizard.start_date
                                    + duration_delta(wizard.duration, wizard.duration_unit)
                                    - relativedelta(days=1))
@@ -86,6 +94,7 @@ class FmCreateJobWizard(models.TransientModel):
             "fm_start_date": self.start_date,
             "fm_duration": self.duration,
             "fm_duration_unit": self.duration_unit,
+            "fm_end_date": self.end_date,
         })
         for line in self.line_ids:
             line.sale_line_id.write({
