@@ -98,11 +98,13 @@
                                  set in the Create Job wizard and shown here. -->
                             <field name="fm_job_type" readonly="1"/>
                             <field name="fm_start_date" required="is_fm_contract"/>
-                            <label for="fm_duration"/>
-                            <div class="o_row">
-                                <field name="fm_duration" class="oe_inline" style="max-width: 5rem;" readonly="1"/>
-                                <field name="fm_duration_unit" class="oe_inline" readonly="1"/>
-                            </div>
+                            <!-- Shown in years and months (1 Year 6 Months); the
+                                 stored duration stays fm_duration + unit, which
+                                 must stay in the view (hidden) for the start/end
+                                 onchanges to see and set them. -->
+                            <field name="fm_duration_display"/>
+                            <field name="fm_duration" invisible="1"/>
+                            <field name="fm_duration_unit" invisible="1"/>
                             <field name="fm_end_date" required="is_fm_contract"/>
                             <field name="fm_days_to_renewal"/>
                             <field name="fm_auto_renew"/>

@@ -305,3 +305,19 @@ class TestSaleOrderContract(TransactionCase):
         order.fm_duration = 2
         order.fm_duration_unit = "year"
         self.assertEqual(order.fm_end_date, date(2028, 6, 30))
+
+    def test_duration_reads_in_years_and_months(self):
+        from odoo.addons.fm_contract.models.sale_order import format_duration
+        self.assertEqual(format_duration(18, "month"), "1 Year 6 Months")
+        self.assertEqual(format_duration(13, "month"), "1 Year 1 Month")
+        self.assertEqual(format_duration(24, "month"), "2 Years")
+        self.assertEqual(format_duration(3, "year"), "3 Years")
+        self.assertEqual(format_duration(1, "year"), "1 Year")
+        self.assertEqual(format_duration(6, "month"), "6 Months")
+        self.assertEqual(format_duration(2, "week"), "2 Weeks")
+        self.assertEqual(format_duration(1, "day"), "1 Day")
+        self.assertEqual(format_duration(0, "month"), "")
+        order = self.env["sale.order"].create(self._order_vals(
+            is_fm_contract=True, fm_start_date="2026-07-01", fm_end_date="2028-01-01",
+            fm_duration=18, fm_duration_unit="month"))
+        self.assertEqual(order.fm_duration_display, "1 Year 6 Months")

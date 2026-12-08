@@ -57,6 +57,23 @@ def duration_from_dates(start, end):
     return months, "month"
 
 
+def format_duration(count, unit):
+    """A duration as people read it: (18, "month") is "1 Year 6 Months"."""
+    if not count or not unit:
+        return ""
+
+    def part(n, word):
+        return "%s %s%s" % (n, word, "" if n == 1 else "s")
+
+    if unit in ("month", "year"):
+        months = count * 12 if unit == "year" else count
+        years, months = divmod(months, 12)
+        parts = ([part(years, "Year")] if years else []) + (
+            [part(months, "Month")] if months else [])
+        return " ".join(parts)
+    return part(count, "Week" if unit == "week" else "Day")
+
+
 BILLING_FREQUENCIES = [
     ("monthly", "Monthly"),
     ("quarterly", "Quarterly"),
@@ -212,6 +229,19 @@ class SaleOrder(models.Model):
         DURATION_UNITS, string="Duration Unit",
         compute="_compute_fm_duration", store=True, readonly=False,
     )
+
+    fm_duration_display = fields.Char(
+        string="Duration", compute="_compute_fm_duration_display",
+        help="How long the contract runs, in years and months: 18 Month "
+             "shows as 1 Year 6 Months. The end date is the start plus this, "
+             "less one day, unless a Contract End was typed by hand.",
+    )
+
+    @api.depends("fm_duration", "fm_duration_unit")
+    def _compute_fm_duration_display(self):
+        for order in self:
+            order.fm_duration_display = format_duration(
+                order.fm_duration, order.fm_duration_unit)
 
     @api.depends("sale_order_template_id")
     def _compute_fm_duration(self):
