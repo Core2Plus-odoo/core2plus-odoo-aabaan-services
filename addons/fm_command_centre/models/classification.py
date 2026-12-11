@@ -22,7 +22,7 @@ STREAMS = [('amc', 'AMC'), ('cash', 'Cash Sale')]
 SERVICES = [
     ('pest', 'Pest Control'),
     ('termite', 'Anti-Termite'),
-    ('tank', 'Tank Cleaning'),
+    ('tank', 'Water Tank Cleaning'),
     ('fumigation', 'Fumigation'),
     ('villa', 'Villa Cleaning'),
     ('ac', 'AC Services'),
