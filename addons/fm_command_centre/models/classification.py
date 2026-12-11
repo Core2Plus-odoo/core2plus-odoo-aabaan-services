@@ -243,6 +243,12 @@ class AccountMove(models.Model):
         help='AMC (contract) or Cash Sale (one-time job), for the CEO '
              'dashboard. Derived from the sale order, then the products, '
              'then whether the customer holds a confirmed contract.')
+    fm_cc_stream_manual = fields.Boolean(
+        string='Stream Set by Hand', copy=False, index=True,
+        help='Ticked when someone sets the Revenue Stream themselves. The '
+             'automatic rule then leaves this invoice alone, so a later '
+             'change to a product\'s classification, a customer or a line '
+             'cannot silently put it back.')
     fm_cc_branch_id = fields.Many2one(
         'fm.branch', string='Dashboard Branch', index=True,
         compute='_compute_fm_cc_branch', store=True, readonly=False,
@@ -285,7 +291,19 @@ class AccountMove(models.Model):
                  customers.partner_id.commercial_partner_id.ids)])
             contract_partners = set(
                 orders.partner_id.commercial_partner_id.ids)
+        # A stream someone chose by hand wins over the rule. Read it from the
+        # table: inside this compute the field itself is being recomputed.
+        kept = {}
+        manual_ids = [m.id for m in self if m.fm_cc_stream_manual and isinstance(m.id, int)]
+        if manual_ids:
+            self.env.cr.execute(
+                'SELECT id, fm_cc_stream FROM account_move WHERE id IN %s',
+                (tuple(manual_ids),))
+            kept = dict(self.env.cr.fetchall())
         for move in self:
+            if move.id in kept:
+                move.fm_cc_stream = kept[move.id]
+                continue
             if not move.is_sale_document(include_receipts=True):
                 move.fm_cc_stream = False
                 continue
@@ -306,6 +324,16 @@ class AccountMove(models.Model):
                 move.fm_cc_stream = 'amc'
             else:
                 move.fm_cc_stream = 'cash'
+
+    def write(self, vals):
+        # Someone choosing the stream (Invoice Classification, the form, an
+        # import) marks it as theirs; clearing it hands it back to the rule.
+        if 'fm_cc_stream' in vals and 'fm_cc_stream_manual' not in vals:
+            vals = dict(vals, fm_cc_stream_manual=bool(vals['fm_cc_stream']))
+        res = super().write(vals)
+        if 'fm_cc_stream' in vals and not vals['fm_cc_stream']:
+            self.env.add_to_compute(self._fields['fm_cc_stream'], self)
+        return res
 
     @api.depends('branch_id', 'partner_id.city', 'partner_id.state_id',
                  'invoice_line_ids.product_id')
