@@ -23,6 +23,7 @@ class FmCreateJobWizard(models.TransientModel):
 
     order_id = fields.Many2one("sale.order", required=True, readonly=True)
     partner_id = fields.Many2one(related="order_id.partner_id")
+    is_contract = fields.Boolean(related="order_id.is_fm_contract")
     job_type = fields.Selection(
         [("one_off", "One Off"), ("recurring", "Recurring")],
         string="Job Type", required=True, default="recurring")

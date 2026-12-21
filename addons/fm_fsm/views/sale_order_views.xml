@@ -15,6 +15,11 @@
                 <button name="action_fm_open_create_job" type="object"
                         string="Create Job" class="btn-primary"
                         invisible="not is_fm_contract or fm_lifecycle != 'draft' or state not in ('sale', 'done')"/>
+                <!-- Not an FM contract: an approved quotation puts its jobs on
+                     the Maintenance Calendar itself, in place of Create Contract. -->
+                <button name="action_fm_open_create_job" type="object"
+                        string="Create Jobs" class="btn-primary"
+                        invisible="is_fm_contract or state not in ('draft', 'sent') or not fm_quote_approved or fm_created_contract_id or fm_task_count"/>
                 <button name="action_generate_visits" type="object"
                         string="Generate Visits" class="btn-secondary"
                         invisible="not is_fm_contract or not fm_asset_ids or fm_lifecycle == 'draft'"/>
@@ -23,7 +28,7 @@
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_view_tasks" type="object"
                         class="oe_stat_button" icon="fa-wrench"
-                        invisible="not is_fm_contract">
+                        invisible="not is_fm_contract and not fm_task_count">
                     <field name="fm_task_count" widget="statinfo" string="Visits"/>
                 </button>
             </xpath>

@@ -63,7 +63,7 @@
                 <button name="action_fm_create_contract" type="object" string="Create Contract"
                         class="btn-primary"
                         confirm="Create the contract from this approved quotation? The quotation stays under Quotations as Approved, and a new Draft contract is created under Contracts."
-                        invisible="state not in ('draft', 'sent') or not fm_quote_approved or fm_created_contract_id"/>
+                        invisible="not is_fm_contract or state not in ('draft', 'sent') or not fm_quote_approved or fm_created_contract_id"/>
                 <field name="fm_quote_approved" invisible="1"/>
                 <field name="fm_created_contract_id" invisible="1"/>
                 <field name="fm_source_quotation_id" invisible="1"/>

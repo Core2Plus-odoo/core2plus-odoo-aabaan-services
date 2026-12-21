@@ -892,9 +892,15 @@ class SaleOrder(models.Model):
             "fm_quote_approved_date": fields.Datetime.now(),
             "fm_quote_approved_by": self.env.user.id,
         })
-        self.message_post(body=_(
-            "Quotation approved by the customer. Press Create Contract to "
-            "turn it into a contract."))
+        for order in self:
+            if order.is_fm_contract:
+                order.message_post(body=_(
+                    "Quotation approved by the customer. Press Create Contract to "
+                    "turn it into a contract."))
+            else:
+                order.message_post(body=_(
+                    "Quotation approved by the customer. Press Create Jobs to put "
+                    "its jobs on the Maintenance Calendar."))
         return True
 
     def action_fm_create_contract(self):
