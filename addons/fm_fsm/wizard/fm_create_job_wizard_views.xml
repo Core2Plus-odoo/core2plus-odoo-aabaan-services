@@ -8,7 +8,9 @@
             <form string="Create Job">
                 <group>
                     <group>
-                        <field name="order_id" string="Contract"/>
+                        <field name="is_contract" invisible="1"/>
+                        <field name="order_id" string="Contract" invisible="not is_contract"/>
+                        <field name="order_id" string="Quotation" invisible="is_contract"/>
                         <field name="partner_id" string="Customer"/>
                         <field name="job_type" widget="radio" options="{'horizontal': true}"/>
                     </group>
@@ -51,8 +53,11 @@
                 </field>
                 <div class="text-muted">
                     <b><field name="job_count" class="oe_inline"/> job(s)</b> will be put on the
-                    Maintenance Calendar. The plan is saved on the contract and its lines,
-                    and the contract becomes Approved.
+                    Maintenance Calendar.
+                    <span invisible="not is_contract">The plan is saved on the contract and its
+                    lines, and the contract becomes Approved.</span>
+                    <span invisible="is_contract">The plan is saved on the quotation and its
+                    lines; no contract is made.</span>
                 </div>
                 <footer>
                     <button name="action_create_jobs" type="object" string="Create Jobs"

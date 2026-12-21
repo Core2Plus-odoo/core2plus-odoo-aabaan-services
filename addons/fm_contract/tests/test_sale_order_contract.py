@@ -245,3 +245,79 @@ class TestSaleOrderContract(TransactionCase):
         order.action_confirm()
         self.assertFalse(order.is_fm_contract)
         self.assertFalse(order.fm_contract_number)
+
+    # ------------------------------------------------------------------
+    # Duration follows a hand-typed Contract End
+    # ------------------------------------------------------------------
+    def test_duration_from_dates(self):
+        from datetime import date
+        from odoo.addons.fm_contract.models.sale_order import duration_from_dates
+        d = duration_from_dates
+        self.assertEqual(d(date(2027, 1, 1), date(2029, 12, 31)), (3, "year"))
+        self.assertEqual(d(date(2026, 10, 14), date(2027, 10, 13)), (1, "year"))
+        self.assertEqual(d(date(2026, 7, 1), date(2028, 1, 1)), (18, "month"))
+        self.assertEqual(d(date(2026, 1, 1), date(2026, 3, 31)), (3, "month"))
+        self.assertEqual(d(date(2026, 1, 1), date(2026, 3, 1)), (2, "month"))
+        self.assertEqual(d(date(2026, 11, 1), date(2027, 12, 31)), (14, "month"))
+        self.assertEqual(d(date(2026, 4, 15), date(2027, 4, 15)), (1, "year"))
+        self.assertEqual(d(date(2026, 8, 1), date(2028, 7, 13)), (23, "month"))
+        self.assertEqual(d(date(2026, 1, 1), date(2026, 1, 14)), (2, "week"))
+        self.assertEqual(d(date(2026, 1, 1), date(2026, 1, 10)), (10, "day"))
+        self.assertIsNone(d(date(2027, 1, 1), date(2026, 1, 1)))
+        self.assertIsNone(d(False, date(2026, 1, 1)))
+
+    def _contract_form(self):
+        from odoo.tests import Form
+        form = Form(self.env["sale.order"])
+        form.partner_id = self.partner
+        form.is_fm_contract = True
+        return form
+
+    def test_typing_the_end_date_sets_the_duration(self):
+        from datetime import date
+        # the onchanges are what is tested, so the form is not saved
+        form = self._contract_form()
+        form.fm_start_date = date(2026, 7, 1)
+        form.fm_end_date = date(2028, 1, 1)
+        self.assertEqual((form.fm_duration, form.fm_duration_unit), (18, "month"))
+        # the end date the user typed is kept
+        self.assertEqual(form.fm_end_date, date(2028, 1, 1))
+        self.assertEqual(form.fm_days_to_renewal,
+                         (date(2028, 1, 1) - date.today()).days)
+        form.fm_end_date = date(2029, 12, 31)
+        self.assertEqual((form.fm_duration, form.fm_duration_unit), (42, "month"))
+
+    def test_moving_the_start_moves_the_end(self):
+        from datetime import date
+        form = self._contract_form()
+        form.fm_start_date = date(2026, 7, 1)
+        form.fm_end_date = date(2028, 1, 1)
+        form.fm_start_date = date(2026, 8, 1)
+        self.assertEqual(form.fm_end_date, date(2028, 1, 31))
+        self.assertEqual((form.fm_duration, form.fm_duration_unit), (18, "month"))
+
+    def test_a_typed_end_survives_saving(self):
+        from datetime import date
+        order = self.env["sale.order"].create(self._order_vals(
+            is_fm_contract=True, fm_start_date="2026-07-01",
+            fm_duration=18, fm_duration_unit="month", fm_end_date="2028-01-01"))
+        self.assertEqual(order.fm_end_date, date(2028, 1, 1))
+        order.fm_duration = 2
+        order.fm_duration_unit = "year"
+        self.assertEqual(order.fm_end_date, date(2028, 6, 30))
+
+    def test_duration_reads_in_years_and_months(self):
+        from odoo.addons.fm_contract.models.sale_order import format_duration
+        self.assertEqual(format_duration(18, "month"), "1 Year 6 Months")
+        self.assertEqual(format_duration(13, "month"), "1 Year 1 Month")
+        self.assertEqual(format_duration(24, "month"), "2 Years")
+        self.assertEqual(format_duration(3, "year"), "3 Years")
+        self.assertEqual(format_duration(1, "year"), "1 Year")
+        self.assertEqual(format_duration(6, "month"), "6 Months")
+        self.assertEqual(format_duration(2, "week"), "2 Weeks")
+        self.assertEqual(format_duration(1, "day"), "1 Day")
+        self.assertEqual(format_duration(0, "month"), "")
+        order = self.env["sale.order"].create(self._order_vals(
+            is_fm_contract=True, fm_start_date="2026-07-01", fm_end_date="2028-01-01",
+            fm_duration=18, fm_duration_unit="month"))
+        self.assertEqual(order.fm_duration_display, "1 Year 6 Months")

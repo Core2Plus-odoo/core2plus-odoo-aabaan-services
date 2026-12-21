@@ -181,7 +181,8 @@
                 <field name="partner_id" readonly="1"/>
                 <field name="amount_untaxed_signed" readonly="1" sum="Total"/>
                 <field name="state" readonly="1" widget="badge"/>
-                <field name="fm_cc_stream"/>
+                <field name="fm_cc_stream" placeholder="Automatic"/>
+                <field name="fm_cc_stream_manual" string="By Hand" readonly="1" optional="show"/>
                 <field name="fm_cc_branch_id"/>
             </list>
         </field>
@@ -199,6 +200,7 @@
                         domain="[('fm_cc_branch_id', '=', False)]"/>
                 <filter name="amc" string="AMC" domain="[('fm_cc_stream', '=', 'amc')]"/>
                 <filter name="cash" string="Cash Sale" domain="[('fm_cc_stream', '=', 'cash')]"/>
+                <filter name="manual" string="Set by hand" domain="[('fm_cc_stream_manual', '=', True)]"/>
                 <filter name="g_branch" string="Branch" context="{'group_by': 'fm_cc_branch_id'}"/>
                 <filter name="g_stream" string="Stream" context="{'group_by': 'fm_cc_stream'}"/>
             </search>

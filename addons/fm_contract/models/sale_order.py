@@ -34,6 +34,46 @@ def duration_delta(count, unit):
     }[unit])
 
 
+def duration_from_dates(start, end):
+    """The (count, unit) duration from ``start`` to ``end``, as people say it.
+
+    Counted in whole months, rounded to the nearest one (15 or more days
+    left over count as a month), and shown in years when it is whole years:
+    1 Jan 2027 - 31 Dec 2029 is 3 Year, 1 Jul 2026 - 1 Jan 2028 is
+    18 Month, 1 Jan - 31 Mar 2026 is 3 Month. A term shorter than half a
+    month is given in weeks or days. Returns None when a date is missing or
+    the end is before the start.
+    """
+    if not start or not end or end < start:
+        return None
+    after = end + relativedelta(days=1)
+    span = relativedelta(after, start)
+    months = span.years * 12 + span.months + (1 if span.days >= 15 else 0)
+    if not months:
+        days = (after - start).days
+        return (days // 7, "week") if not days % 7 else (days, "day")
+    if not months % 12:
+        return months // 12, "year"
+    return months, "month"
+
+
+def format_duration(count, unit):
+    """A duration as people read it: (18, "month") is "1 Year 6 Months"."""
+    if not count or not unit:
+        return ""
+
+    def part(n, word):
+        return "%s %s%s" % (n, word, "" if n == 1 else "s")
+
+    if unit in ("month", "year"):
+        months = count * 12 if unit == "year" else count
+        years, months = divmod(months, 12)
+        parts = ([part(years, "Year")] if years else []) + (
+            [part(months, "Month")] if months else [])
+        return " ".join(parts)
+    return part(count, "Week" if unit == "week" else "Day")
+
+
 BILLING_FREQUENCIES = [
     ("monthly", "Monthly"),
     ("quarterly", "Quarterly"),
@@ -189,6 +229,19 @@ class SaleOrder(models.Model):
         DURATION_UNITS, string="Duration Unit",
         compute="_compute_fm_duration", store=True, readonly=False,
     )
+
+    fm_duration_display = fields.Char(
+        string="Duration", compute="_compute_fm_duration_display",
+        help="How long the contract runs, in years and months: 18 Month "
+             "shows as 1 Year 6 Months. The end date is the start plus this, "
+             "less one day, unless a Contract End was typed by hand.",
+    )
+
+    @api.depends("fm_duration", "fm_duration_unit")
+    def _compute_fm_duration_display(self):
+        for order in self:
+            order.fm_duration_display = format_duration(
+                order.fm_duration, order.fm_duration_unit)
 
     @api.depends("sale_order_template_id")
     def _compute_fm_duration(self):
@@ -540,16 +593,48 @@ class SaleOrder(models.Model):
         start date and the duration being changed by hand, which is the
         common edit: a customer signs for the standard year, starting in
         March. The duration itself comes from the profile's term.
+
+        An end date that already matches the duration (as
+        duration_from_dates reads it) is kept: that is a Contract End typed
+        by hand, such as 1 Jan 2028 for an 18 Month term.
         """
         for order in self:
             if order.fm_start_date and order.fm_duration > 0 and order.fm_duration_unit:
-                order.fm_end_date = (
-                    order.fm_start_date
-                    + duration_delta(order.fm_duration, order.fm_duration_unit)
-                    - relativedelta(days=1))
+                duration = (order.fm_duration, order.fm_duration_unit)
+                if order.fm_end_date and duration_from_dates(
+                        order.fm_start_date, order.fm_end_date) == duration:
+                    order.fm_end_date = order.fm_end_date
+                else:
+                    order.fm_end_date = order._fm_end_from_duration()
             else:
                 order.fm_end_date = order.fm_end_date
 
+    def _fm_end_from_duration(self):
+        self.ensure_one()
+        return (self.fm_start_date
+                + duration_delta(self.fm_duration, self.fm_duration_unit)
+                - relativedelta(days=1))
+
+    @api.onchange("fm_start_date")
+    def _onchange_fm_start_date_end(self):
+        """Moving the start moves the end with it, by the full duration."""
+        for order in self:
+            if order.fm_start_date and order.fm_duration > 0 and order.fm_duration_unit:
+                order.fm_end_date = order._fm_end_from_duration()
+
+    @api.onchange("fm_end_date")
+    def _onchange_fm_end_date_duration(self):
+        """A Contract End typed by hand sets the Duration to match it.
+
+        Without this the Duration kept the profile's 1 Year while the end
+        said 3 years. The end date that was typed is kept as it is.
+        """
+        for order in self:
+            duration = duration_from_dates(order.fm_start_date, order.fm_end_date)
+            if duration and duration != (order.fm_duration, order.fm_duration_unit):
+                order.fm_duration, order.fm_duration_unit = duration
+
+    @api.depends("fm_end_date")
     def _compute_fm_days_to_renewal(self):
         today = fields.Date.context_today(self)
         for order in self:
@@ -807,9 +892,15 @@ class SaleOrder(models.Model):
             "fm_quote_approved_date": fields.Datetime.now(),
             "fm_quote_approved_by": self.env.user.id,
         })
-        self.message_post(body=_(
-            "Quotation approved by the customer. Press Create Contract to "
-            "turn it into a contract."))
+        for order in self:
+            if order.is_fm_contract:
+                order.message_post(body=_(
+                    "Quotation approved by the customer. Press Create Contract to "
+                    "turn it into a contract."))
+            else:
+                order.message_post(body=_(
+                    "Quotation approved by the customer. Press Create Jobs to put "
+                    "its jobs on the Maintenance Calendar."))
         return True
 
     def action_fm_create_contract(self):

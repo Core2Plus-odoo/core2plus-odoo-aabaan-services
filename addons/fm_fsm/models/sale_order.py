@@ -355,14 +355,34 @@ class SaleOrder(models.Model):
             task.date_end = task_end
         return created
 
+    def _fm_is_job_quotation(self):
+        """An approved quotation that is not an FM contract: Create Jobs puts
+        its jobs on the Maintenance Calendar straight from the quotation,
+        the same jobs a contract's Create Job makes, with no contract."""
+        self.ensure_one()
+        return (not self.is_fm_contract and self.state in ("draft", "sent")
+                and self.fm_quote_approved and not self.fm_created_contract_id)
+
+    def _fm_check_create_job(self):
+        self.ensure_one()
+        if self.is_fm_contract:
+            if self.fm_lifecycle != "draft":
+                raise UserError(_("Create Job is for a Draft contract."))
+        elif not self._fm_is_job_quotation():
+            raise UserError(_(
+                "Create Jobs is for an approved quotation that is not a "
+                "Facility Management contract. Approve the quotation first."))
+        elif self.fm_task_ids:
+            raise UserError(_(
+                "The jobs of %s are already on the Maintenance Calendar.", self.name))
+
     def action_fm_open_create_job(self):
         """Create Job: the wizard where the job plan is set."""
         self.ensure_one()
-        if not self.is_fm_contract or self.fm_lifecycle != "draft":
-            raise UserError(_("Create Job is for a Draft contract."))
+        self._fm_check_create_job()
         return {
             "type": "ir.actions.act_window",
-            "name": _("Create Job"),
+            "name": _("Create Job") if self.is_fm_contract else _("Create Jobs"),
             "res_model": "fm.create.job.wizard",
             "view_mode": "form",
             "target": "new",
@@ -376,8 +396,7 @@ class SaleOrder(models.Model):
         each service line's jobs at its own frequency, over the duration.
         """
         self.ensure_one()
-        if not self.is_fm_contract or self.fm_lifecycle != "draft":
-            raise UserError(_("Create Job is for a Draft contract."))
+        self._fm_check_create_job()
         if not self.fm_start_date:
             # The client's screen asks for the date and offers today.
             self.fm_start_date = fields.Date.context_today(self)
@@ -389,13 +408,30 @@ class SaleOrder(models.Model):
             raise UserError(_(
                 "Add the service lines first — each one becomes the job(s) "
                 "for that service."))
+        if not self.is_fm_contract:
+            # Odoo confirms a quotation as soon as a task is linked to one of
+            # its lines (sale_project), so it is confirmed here on purpose,
+            # the way Create Contract confirms the contract: no native
+            # task per line, no cash job, and not auto-detected as a
+            # contract -- the user chose "not an FM contract".
+            self.with_context(
+                disable_project_task_generation=True,
+                fm_skip_auto_schedule=True,
+                fm_skip_contract_detect=True,
+            ).action_confirm()
         created = self._fm_create_line_jobs()
         if not created and not self.fm_task_ids:
             raise UserError(_("No job date falls inside the contract duration."))
-        self.fm_lifecycle = "active"
-        self.message_post(body=_(
-            "%s job(s) created on the calendar. The contract is now Approved.",
-            len(created)))
+        if self.is_fm_contract:
+            self.fm_lifecycle = "active"
+            self.message_post(body=_(
+                "%s job(s) created on the calendar. The contract is now Approved.",
+                len(created)))
+        else:
+            self.message_post(body=_(
+                "%s job(s) created on the Maintenance Calendar from this approved "
+                "quotation, which is now confirmed as a Sales Order (not a "
+                "Facility Management contract).", len(created)))
         return {
             "type": "ir.actions.act_window",
             "name": _("%s Job(s) Created") % len(created),

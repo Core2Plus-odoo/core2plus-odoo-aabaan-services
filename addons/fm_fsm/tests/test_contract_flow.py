@@ -166,3 +166,57 @@ class TestContractFlow(TransactionCase):
         self.assertEqual(order.fm_end_date, date(2027, 10, 13))
         self.assertEqual(order.order_line.fm_frequency_count, 4)
         self.assertEqual(len(order.fm_task_ids), 4)
+
+    # ------------------------------------------------------------------
+    # Not an FM contract: Create Jobs on the approved quotation itself
+    # ------------------------------------------------------------------
+    def _quotation_jobs(self, order):
+        action = order.action_fm_open_create_job()
+        wizard = self.env[action["res_model"]].with_context(**action["context"]).create({})
+        wizard.write({"start_date": date(2026, 10, 14), "duration": 1, "duration_unit": "year"})
+        wizard.line_ids.write({"count": 4, "unit": "year"})
+        order.skip_weekends = False
+        wizard.action_create_jobs()
+        return order
+
+    def test_create_jobs_needs_an_approved_quotation(self):
+        order = self._quotation()
+        self.assertFalse(order.is_fm_contract)
+        with self.assertRaises(UserError):
+            order.action_fm_open_create_job()
+
+    def test_create_jobs_on_a_non_contract_quotation(self):
+        order = self._quotation()
+        order.action_fm_approve()
+        self._quotation_jobs(order)
+        tasks = order.fm_task_ids.sorted("planned_date_begin")
+        # the same jobs a contract gets: 4 a year, every 3 months
+        self.assertEqual([t.planned_date_begin.date() for t in tasks],
+                         [date(2026, 10, 14), date(2027, 1, 14),
+                          date(2027, 4, 14), date(2027, 7, 14)])
+        self.assertEqual(set(tasks.mapped("fm_wo_type")), {"ppm"})
+        self.assertEqual(tasks.project_id, self.env.ref("fm_fsm.fsm_project_fm"))
+        self.assertEqual(tasks.sale_line_id, order.order_line)
+        # what the Maintenance Calendar lists: FM jobs of the company
+        self.assertTrue(all(tasks.mapped("fm_wo_type")))
+        self.assertEqual(tasks.company_id, order.company_id)
+        # confirmed as a Sales Order, but not a contract, and no contract made
+        self.assertEqual(order.state, "sale")
+        self.assertFalse(order.is_fm_contract)
+        self.assertFalse(order.fm_lifecycle)
+        self.assertFalse(order.fm_created_contract_id)
+        self.assertEqual(order.fm_end_date, date(2027, 10, 13))
+        # once only
+        with self.assertRaises(UserError):
+            order.action_fm_open_create_job()
+        with self.assertRaises(UserError):
+            order.action_fm_create_jobs()
+
+    def test_create_jobs_makes_only_the_planned_jobs(self):
+        """Confirming the quotation for Create Jobs adds no native
+        one-task-per-line and no cash job: just the 4 planned jobs."""
+        order = self._quotation()
+        order.action_fm_approve()
+        self._quotation_jobs(order)
+        self.assertEqual(len(self._jobs(order)), 4)
+        self.assertEqual(self._jobs(order), order.fm_task_ids)
