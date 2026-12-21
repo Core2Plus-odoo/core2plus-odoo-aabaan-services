@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hub_event_view_list" model="ir.ui.view">
+        <field name="name">lead.hub.event.list</field>
+        <field name="model">lead.hub.event</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="state == 'failed'" decoration-muted="state in ('duplicate', 'ignored')" create="0">
+                <field name="received_at"/>
+                <field name="channel_id"/>
+                <field name="external_id" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'processed'"
+                       decoration-info="state == 'received'"
+                       decoration-danger="state == 'failed'"
+                       decoration-muted="state in ('duplicate', 'ignored')"/>
+                <field name="lead_id"/>
+                <field name="attempts" optional="show"/>
+                <field name="error" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hub_event_view_form" model="ir.ui.view">
+        <field name="name">lead.hub.event.form</field>
+        <field name="model">lead.hub.event</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <header>
+                    <button name="action_retry" type="object" string="Retry" class="btn-primary"
+                            invisible="state != 'failed'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="received,processed"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-danger" role="alert" invisible="state != 'failed' or not error">
+                        <field name="error" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="alert alert-info" role="alert" invisible="state == 'failed' or not error">
+                        <field name="error" nolabel="1" readonly="1"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="channel_id"/>
+                            <field name="kind"/>
+                            <field name="external_id"/>
+                            <field name="received_at"/>
+                        </group>
+                        <group>
+                            <field name="lead_id"/>
+                            <field name="attempts"/>
+                        </group>
+                    </group>
+                    <group string="What the source sent">
+                        <field name="data" nolabel="1" colspan="2" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hub_event_view_search" model="ir.ui.view">
+        <field name="name">lead.hub.event.search</field>
+        <field name="model">lead.hub.event</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="external_id"/>
+                <field name="channel_id"/>
+                <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
+                <filter name="waiting" string="Waiting" domain="[('state', '=', 'received')]"/>
+                <filter name="duplicate" string="Duplicates" domain="[('state', '=', 'duplicate')]"/>
+                <filter name="ignored" string="Ignored" domain="[('state', '=', 'ignored')]"/>
+                <filter name="g_channel" string="Channel" context="{'group_by': 'channel_id'}"/>
+                <filter name="g_state" string="Status" context="{'group_by': 'state'}"/>
+                <filter name="g_day" string="Day" context="{'group_by': 'received_at:day'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hub_event" model="ir.actions.act_window">
+        <field name="name">Events</field>
+        <field name="res_model">lead.hub.event</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing received yet</p>
+            <p>Every call from a lead source is logged here before anything else happens,
+               so a lead that fails can be retried and none is lost.</p>
+        </field>
+    </record>
+</odoo>

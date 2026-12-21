@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hub_channel_admin,lead.hub.channel admin,model_lead_hub_channel,aabaan_lead_hub.group_hub_admin,1,1,1,1
+access_hub_channel_monitor,lead.hub.channel monitor,model_lead_hub_channel,aabaan_lead_hub.group_hub_auditor,1,0,0,0
+access_hub_event_admin,lead.hub.event admin,model_lead_hub_event,aabaan_lead_hub.group_hub_admin,1,1,0,1
+access_hub_event_monitor,lead.hub.event monitor,model_lead_hub_event,aabaan_lead_hub.group_hub_monitor,1,1,0,0
+access_hub_event_auditor,lead.hub.event auditor,model_lead_hub_event,aabaan_lead_hub.group_hub_auditor,1,0,0,0

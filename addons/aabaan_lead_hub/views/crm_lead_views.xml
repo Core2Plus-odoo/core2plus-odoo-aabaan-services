@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Anchored on Aabaan Real Estate's own page, not on the standard form. -->
+    <record id="crm_lead_view_form_hub" model="ir.ui.view">
+        <field name="name">crm.lead.form.lead.hub</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="aabaan_real_estate.crm_lead_view_form_re"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='re_unit_id']" position="after">
+                <field name="hub_channel_id" readonly="1" invisible="not hub_channel_id"
+                       options="{'no_open': True}"/>
+                <field name="hub_external_ref" readonly="1" invisible="not hub_external_ref"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- The card already shows the lead source (Aabaan Real Estate); the hub adds the way to slice by channel. -->
+    <record id="crm_lead_view_search_hub" model="ir.ui.view">
+        <field name="name">crm.lead.search.lead.hub</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="aabaan_real_estate.crm_lead_view_search_re"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='re_pool']" position="after">
+                <filter name="hub_leads" string="Came through the Lead Hub"
+                        domain="[('hub_channel_id', '!=', False)]"/>
+            </xpath>
+            <xpath expr="//filter[@name='g_re_portal']" position="after">
+                <filter name="g_hub_channel" string="Hub channel" context="{'group_by': 'hub_channel_id'}"
+                        groups="aabaan_lead_hub.group_hub_auditor"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
